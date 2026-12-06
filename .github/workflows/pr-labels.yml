@@ -4,12 +4,14 @@ name: PR labels
 # .github/release.yml can group the generated release notes. The mapping lives
 # in scripts/pr-type-label.mjs (unit-tested).
 #
-# pull_request_target: can label PRs from forks. Safe because it checks out the
-# BASE branch (main) — the PR's own code is never checked out or run — and only
-# reads the title.
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on
+# public repos by default (#536). PRs from branches in this repo get the
+# write token below. Dependabot PRs get a read-only token by default, which
+# the `permissions:` block raises. Fork PRs get a read-only token and can't
+# be labelled, which is fine while PR creation is collaborators-only.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
