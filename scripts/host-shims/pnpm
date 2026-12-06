@@ -7,38 +7,65 @@
 # Project-agnostic: walks up via `git rev-parse --show-toplevel`. Drop
 # this one shim into ~/.local/bin/pnpm and it serves every repo that
 # follows the convention "has a `dev` service in docker-compose.yml".
+#
+# pnpm version sync (opt-in): if docker-compose.yml mentions PNPM_VERSION,
+# the shim exports the HOST's global pnpm version as PNPM_VERSION. The
+# project tags its dev image `…:pnpm-${PNPM_VERSION:-latest}` and passes it
+# as a build arg, so after a host `pnpm self-update` the next call sees the
+# running image's tag is stale and `up -d` builds + recreates on the new
+# version. No per-project pin to maintain.
 
 set -e
 
+# PATH with this shim's directory removed, so lookups reach the next pnpm.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+HOST_PATH="$(echo "$PATH" | tr ':' '\n' | grep -vFx "$SCRIPT_DIR" | tr '\n' ':' | sed 's/:$//')"
+
 # Find the project root. Outside a git repo, fall through to host pnpm.
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+COMPOSE_FILE="$PROJECT_ROOT/docker-compose.yml"
 
-if [ -z "$PROJECT_ROOT" ] || [ ! -f "$PROJECT_ROOT/docker-compose.yml" ]; then
-  # Not a containerised project. Strip this script's directory from PATH
-  # and re-exec via PATH lookup to find the next pnpm.
-  SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-  NEW_PATH="$(echo "$PATH" | tr ':' '\n' | grep -vFx "$SCRIPT_DIR" | tr '\n' ':' | sed 's/:$//')"
-  exec env PATH="$NEW_PATH" pnpm "$@"
+# Not a containerised project, or its compose has no `dev` service (it may
+# use docker-compose for something unrelated): fall through to host pnpm.
+if [ -z "$PROJECT_ROOT" ] || [ ! -f "$COMPOSE_FILE" ] \
+   || ! grep -q '^  dev:' "$COMPOSE_FILE" 2>/dev/null; then
+  exec env PATH="$HOST_PATH" pnpm "$@"
 fi
 
-# Confirm the project actually has a `dev` service. If not, fall through
-# (the project may use docker-compose for something unrelated).
-if ! grep -q '^  dev:' "$PROJECT_ROOT/docker-compose.yml" 2>/dev/null; then
-  SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-  NEW_PATH="$(echo "$PATH" | tr ':' '\n' | grep -vFx "$SCRIPT_DIR" | tr '\n' ':' | sed 's/:$//')"
-  exec env PATH="$NEW_PATH" pnpm "$@"
+# Resolve the host's global pnpm version. Run from / so no project's
+# `packageManager` field makes pnpm switch versions; any other shim left on
+# HOST_PATH falls through there too.
+if grep -q 'PNPM_VERSION' "$COMPOSE_FILE"; then
+  PNPM_VERSION="$(cd / && env PATH="$HOST_PATH" pnpm --version 2>/dev/null || true)"
+  case "$PNPM_VERSION" in
+    [0-9]*.[0-9]*.[0-9]*) export PNPM_VERSION ;;
+    *) unset PNPM_VERSION ;; # no host pnpm: compose falls back to its default
+  esac
 fi
 
-# Auto-start the dev service if not running.
-if ! docker compose -f "$PROJECT_ROOT/docker-compose.yml" \
-       ps --status running --services 2>/dev/null | grep -q '^dev$'; then
-  docker compose -f "$PROJECT_ROOT/docker-compose.yml" up -d dev >&2
+# Start the dev service if it isn't running, or recreate it if it's running
+# an image built for a different pnpm than the host's.
+# The container's CONFIGURED image name, not `ps`'s Image column: if the tag
+# has since been re-pointed by a rebuild, `ps` shows the old image's bare
+# sha256 id, which would read as a mismatch and recreate it needlessly.
+DEV_ID="$(docker compose -f "$COMPOSE_FILE" \
+  ps --status running -q dev 2>/dev/null || true)"
+RUNNING_IMAGE=""
+if [ -n "$DEV_ID" ]; then
+  RUNNING_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$DEV_ID" 2>/dev/null || true)"
+fi
+if [ -z "$RUNNING_IMAGE" ]; then
+  docker compose -f "$COMPOSE_FILE" up -d dev >&2
+elif [ -n "${PNPM_VERSION:-}" ] \
+     && [ "${RUNNING_IMAGE##*:}" != "pnpm-$PNPM_VERSION" ]; then
+  echo "pnpm shim: host pnpm is $PNPM_VERSION; rebuilding dev container (was $RUNNING_IMAGE)" >&2
+  docker compose -f "$COMPOSE_FILE" up -d dev >&2
 fi
 
 # Drop -T for interactive callers so prompts/colours work; keep it for
 # non-interactive callers (lefthook, scripts).
 if [ -t 0 ] && [ -t 1 ]; then
-  exec docker compose -f "$PROJECT_ROOT/docker-compose.yml" exec dev pnpm "$@"
+  exec docker compose -f "$COMPOSE_FILE" exec dev pnpm "$@"
 else
-  exec docker compose -f "$PROJECT_ROOT/docker-compose.yml" exec -T dev pnpm "$@"
+  exec docker compose -f "$COMPOSE_FILE" exec -T dev pnpm "$@"
 fi

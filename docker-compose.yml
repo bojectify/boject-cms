@@ -23,9 +23,25 @@ services:
       - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
 
   dev:
+    # pnpm follows the host's global install — no pin. The host shim
+    # (scripts/host-shims/pnpm) exports PNPM_VERSION from the host pnpm; a
+    # version change changes this tag, so `up -d dev` builds and recreates.
+    # VS Code / bare `docker compose` get it from the root .env, written by
+    # scripts/sync-pnpm-version.sh (devcontainer initializeCommand). Unset → latest.
+    image: boject-cms-dev:pnpm-${PNPM_VERSION:-latest}
+    # Local-only image: never try a registry for it (the default policy tries
+    # Docker Hub first, leaking the image name and adding latency). `never`
+    # still builds the tag when it's missing, and — unlike `build` — doesn't
+    # rebuild on every `up`. A rebuild-per-up re-points the tag at a new image
+    # id, leaving the running container on a dangling id that the shim's tag
+    # check reads as a mismatch, so it recreated the container (dropping any
+    # attached VS Code session).
+    pull_policy: never
     build:
       context: .
       dockerfile: Dockerfile.dev
+      args:
+        PNPM_VERSION: ${PNPM_VERSION:-latest}
     init: true
     # Share db's network namespace so `localhost:5432` resolves to postgres.
     # Keeps .env, tests, and perf:dev working identically to host execution.

@@ -84,7 +84,7 @@ need.
 
 Workspace-wide tooling:
 
-- **pnpm 11** — package manager and workspace orchestrator
+- **pnpm** (latest; unpinned) — package manager and workspace orchestrator
 - **Node.js 24** — runtime (containerised; see [Containerised dev environment](CONTRIBUTING.md#containerised-dev-environment))
 - **PostgreSQL 17** — database (local via Docker)
 - **Meilisearch** — full-text search engine, run as a docker-compose sidecar (see [`apps/cms/README.md`](apps/cms/README.md#search))

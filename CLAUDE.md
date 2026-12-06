@@ -16,6 +16,8 @@ For your purposes as Claude: when you call `pnpm` or `pnpx` via the Bash tool, t
 
 If a `pnpm` command fails with "service 'dev' not running", the shim's auto-start has a problem; recover with `docker compose up -d dev`.
 
+**pnpm is not pinned.** The dev container runs the host's global pnpm version: the shim exports it as `PNPM_VERSION`, the dev image is tagged `boject-cms-dev:pnpm-<version>`, and a host `pnpm self-update` makes the next `pnpm`/`pnpx` call rebuild and recreate the container. VS Code and bare `docker compose` calls don't go through the shim, so they read `PNPM_VERSION` from the repo-root `.env`, which `scripts/sync-pnpm-version.sh` (the devcontainer `initializeCommand`) keeps up to date. `pull_policy: never` makes Compose build a missing tag locally without trying a registry, and it doesn't rebuild on every `up`. Don't re-add a `packageManager` field, because pnpm would switch itself to that version. CI (`pnpm/action-setup` with `version: latest`) and the prod `apps/cms/Dockerfile` (`ARG PNPM_VERSION=latest`, which you can override with `--build-arg`) use the latest pnpm.
+
 ## Repository structure
 
 pnpm monorepo (`apps/*`, `packages/*`, `perf`). Project-specific guidance lives in nested `CLAUDE.md` files that Claude Code auto-loads on demand when you read/edit files in that subtree (NOT at launch) — so a session that doesn't touch a project never loads its docs:
@@ -63,7 +65,6 @@ pnpm nuke:packages            # Wipe every node_modules in the workspace and rei
 bash packages/create-boject-cms/scripts/smoke-test.sh   # Manual boot smoke gate: scaffold a project with create-boject-cms and `docker compose up` the GENERATED stack (cms + db + meilisearch + redis), asserting the cms container boots and answers HTTP 200/302. Mirrors apps/cms/docker/smoke-test.sh (bash, manual, not in `pnpm test`). SMOKE_IMAGE reuses a pre-built cms image (skips the build); SMOKE_PORT (default 4020) overrides the host port. Requires Docker + host Node + curl.
 bash scripts/release-prepare.sh <ver>   # Release: bump all artifacts to one version + open a PR (HOST-only — git writes; not `pnpm release:*`, the shim mounts .git read-only)
 bash scripts/release-tag.sh             # Release: after the PR merges, tag vX.Y.Z + create the GitHub Release (HOST-only)
-bash scripts/bump-pnpm.sh <X.Y.Z>       # Bump the pinned pnpm version across all 4 sites (root `package.json` packageManager + `Dockerfile.dev` ARG + `apps/cms/Dockerfile` x2) then rebuild + verify the dev container (HOST-only; asserts every site landed; `--no-rebuild` edits files only; doesn't commit or touch host pnpm)
 ```
 
 Note: commands run from the repo root forward to `apps/cms` via `pnpm --filter cms`. The Nuxt app source, Prisma schema, and tests all live under `apps/cms/`. Starter bundle JSONs stay at the repo root's `starters/` directory (shared data, consumed by multiple packages).

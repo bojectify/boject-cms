@@ -19,7 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # No `packageManager` pin (pnpm follows each dev's global install), so
+      # name the version here: latest, matching the prod image's default.
       - uses: pnpm/action-setup@v6
+        with:
+          version: latest
 
       # No registry-url on purpose: setup-node's registry-url injects a
       # placeholder NODE_AUTH_TOKEN into .npmrc, so npm authenticates the

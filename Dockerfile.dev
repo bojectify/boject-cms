@@ -19,17 +19,6 @@
 
 FROM node:24-slim
 
-# Shared corepack cache: prepare runs as root during image build, but the
-# container runs as `node`. Without COREPACK_HOME pointing at a shared path,
-# node's cache is empty and corepack prompts to re-download pnpm on first use.
-ENV COREPACK_HOME=/opt/corepack
-
-ARG PNPM_VERSION=11.11.0
-RUN mkdir -p /opt/corepack \
- && corepack enable \
- && corepack prepare pnpm@${PNPM_VERSION} --activate \
- && chmod -R a+rX /opt/corepack
-
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       bash git ca-certificates \
@@ -40,6 +29,26 @@ RUN apt-get update \
       libpangocairo-1.0-0 libxshmfence1 libdrm2 \
       fonts-liberation fonts-noto-color-emoji \
  && rm -rf /var/lib/apt/lists/*
+
+# Shared corepack cache: prepare runs as root during image build, but the
+# container runs as `node`. Without COREPACK_HOME pointing at a shared path,
+# node's cache is empty and corepack prompts to re-download pnpm on first use.
+ENV COREPACK_HOME=/opt/corepack
+# No `packageManager` pin in package.json: stop corepack from writing one back.
+ENV COREPACK_ENABLE_AUTO_PIN=0
+
+# pnpm follows the HOST's global pnpm — no pin to maintain. docker-compose
+# passes it as a build arg, supplied by the host shim (scripts/host-shims/pnpm).
+# `latest` only for bare builds. Kept after the apt layer so a version change
+# only rebuilds from here.
+ARG PNPM_VERSION=latest
+RUN mkdir -p /opt/corepack \
+ && corepack enable \
+ && corepack prepare pnpm@${PNPM_VERSION} --activate \
+ && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm --version \
+ && chmod -R a+rX /opt/corepack
+# ^ `pnpm --version` as root: pnpm 12+ fetches its native binary on first
+# run, and /opt/corepack is read-only to the `node` user at runtime.
 
 ENV PNPM_STORE_PATH=/pnpm-store
 

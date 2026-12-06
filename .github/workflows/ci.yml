@@ -64,7 +64,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # No `packageManager` pin (pnpm follows each dev's global install), so
+      # name the version here: latest, matching the prod image's default.
       - uses: pnpm/action-setup@v6
+        with:
+          version: latest
 
       - uses: actions/setup-node@v6
         with:
