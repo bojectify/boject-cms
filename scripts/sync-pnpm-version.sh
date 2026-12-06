@@ -3,7 +3,7 @@
 # which docker compose reads for ${...} interpolation. Runs on the HOST as the
 # devcontainer `initializeCommand`, before VS Code's `docker compose up`.
 #
-# Why: the dev image is tagged `boject-cms-dev:pnpm-${PNPM_VERSION}` (see
+# Why: the dev image is tagged `<project>-dev:pnpm-${PNPM_VERSION}` (see
 # docker-compose.yml). The pnpm/pnpx host shims export PNPM_VERSION, but VS
 # Code's "Reopen in Container" (and a bare `docker compose up` in a terminal)
 # don't go through the shim. Without this, they'd use the `latest` image, and
@@ -11,7 +11,9 @@
 # disconnecting VS Code. The shim's exported value overrides .env, and both
 # hold the same version, so the two never disagree.
 #
-# Only the PNPM_VERSION line is managed; any other .env lines are preserved.
+# Only the PNPM_VERSION line is managed; any other .env lines (e.g. secrets)
+# are preserved, and the file is rewritten in place so its mode, owner and
+# any symlink survive.
 # Never fails the caller: with no usable host pnpm, compose falls back to
 # `latest`.
 
@@ -36,10 +38,11 @@ if [ -f "$ENV_FILE" ] && grep -qx "$LINE" "$ENV_FILE"; then
   exit 0
 fi
 
-TMP="$(mktemp "$ENV_FILE.XXXXXX")"
+TMP="$(mktemp "${TMPDIR:-/tmp}/sync-pnpm-version.XXXXXX")"
+trap 'rm -f "$TMP"' EXIT
 if [ -f "$ENV_FILE" ]; then
   grep -v '^PNPM_VERSION=' "$ENV_FILE" > "$TMP" || true
 fi
 echo "$LINE" >> "$TMP"
-mv "$TMP" "$ENV_FILE"
+cat "$TMP" > "$ENV_FILE"
 echo "sync-pnpm-version: $LINE → .env" >&2
