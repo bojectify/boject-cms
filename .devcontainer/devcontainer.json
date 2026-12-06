@@ -2,6 +2,10 @@
   "name": "boject-cms dev",
   "dockerComposeFile": "../docker-compose.yml",
   "service": "dev",
+  "initializeCommand": [
+    "sh",
+    "${localWorkspaceFolder}/scripts/sync-pnpm-version.sh"
+  ],
   "workspaceFolder": "/workspace",
   "customizations": {
     "vscode": {

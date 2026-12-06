@@ -1,33 +1,52 @@
 #!/bin/sh
 # Transparent shim: route `pnpx` invocations into the project's `dev`
-# docker-compose service. See scripts/host-shims/pnpm for full notes.
+# docker-compose service. See scripts/host-shims/pnpm for full notes,
+# including the opt-in pnpm version sync mirrored here.
 #
 # pnpx is the higher-risk command (fetches + runs arbitrary code), so
 # routing it through the container is the headline supply-chain win.
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+HOST_PATH="$(echo "$PATH" | tr ':' '\n' | grep -vFx "$SCRIPT_DIR" | tr '\n' ':' | sed 's/:$//')"
+
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+COMPOSE_FILE="$PROJECT_ROOT/docker-compose.yml"
 
-if [ -z "$PROJECT_ROOT" ] || [ ! -f "$PROJECT_ROOT/docker-compose.yml" ]; then
-  SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-  NEW_PATH="$(echo "$PATH" | tr ':' '\n' | grep -vFx "$SCRIPT_DIR" | tr '\n' ':' | sed 's/:$//')"
-  exec env PATH="$NEW_PATH" pnpx "$@"
+if [ -z "$PROJECT_ROOT" ] || [ ! -f "$COMPOSE_FILE" ] \
+   || ! grep -q '^  dev:' "$COMPOSE_FILE" 2>/dev/null; then
+  exec env PATH="$HOST_PATH" pnpx "$@"
 fi
 
-if ! grep -q '^  dev:' "$PROJECT_ROOT/docker-compose.yml" 2>/dev/null; then
-  SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-  NEW_PATH="$(echo "$PATH" | tr ':' '\n' | grep -vFx "$SCRIPT_DIR" | tr '\n' ':' | sed 's/:$//')"
-  exec env PATH="$NEW_PATH" pnpx "$@"
+# Host pnpm version (not pnpx — pnpx ships with pnpm, same version).
+if grep -q 'PNPM_VERSION' "$COMPOSE_FILE"; then
+  PNPM_VERSION="$(cd / && env PATH="$HOST_PATH" pnpm --version 2>/dev/null || true)"
+  case "$PNPM_VERSION" in
+    [0-9]*.[0-9]*.[0-9]*) export PNPM_VERSION ;;
+    *) unset PNPM_VERSION ;;
+  esac
 fi
 
-if ! docker compose -f "$PROJECT_ROOT/docker-compose.yml" \
-       ps --status running --services 2>/dev/null | grep -q '^dev$'; then
-  docker compose -f "$PROJECT_ROOT/docker-compose.yml" up -d dev >&2
+# The container's CONFIGURED image name, not `ps`'s Image column: if the tag
+# has since been re-pointed by a rebuild, `ps` shows the old image's bare
+# sha256 id, which would read as a mismatch and recreate it needlessly.
+DEV_ID="$(docker compose -f "$COMPOSE_FILE" \
+  ps --status running -q dev 2>/dev/null || true)"
+RUNNING_IMAGE=""
+if [ -n "$DEV_ID" ]; then
+  RUNNING_IMAGE="$(docker inspect -f '{{.Config.Image}}' "$DEV_ID" 2>/dev/null || true)"
+fi
+if [ -z "$RUNNING_IMAGE" ]; then
+  docker compose -f "$COMPOSE_FILE" up -d dev >&2
+elif [ -n "${PNPM_VERSION:-}" ] \
+     && [ "${RUNNING_IMAGE##*:}" != "pnpm-$PNPM_VERSION" ]; then
+  echo "pnpx shim: host pnpm is $PNPM_VERSION; rebuilding dev container (was $RUNNING_IMAGE)" >&2
+  docker compose -f "$COMPOSE_FILE" up -d dev >&2
 fi
 
 if [ -t 0 ] && [ -t 1 ]; then
-  exec docker compose -f "$PROJECT_ROOT/docker-compose.yml" exec dev pnpx "$@"
+  exec docker compose -f "$COMPOSE_FILE" exec dev pnpx "$@"
 else
-  exec docker compose -f "$PROJECT_ROOT/docker-compose.yml" exec -T dev pnpx "$@"
+  exec docker compose -f "$COMPOSE_FILE" exec -T dev pnpx "$@"
 fi

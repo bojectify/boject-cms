@@ -56,7 +56,7 @@ bots are exempt.
 ## Prerequisites
 
 - Node.js (LTS) on the host (used by editor tooling; runtime is containerised)
-- [pnpm](https://pnpm.io/) on the host (used only to install the host shim — see below)
+- [pnpm](https://pnpm.io/) installed globally on the host. The repo doesn't pin a pnpm version: the dev container runs whatever version your host pnpm is (see [pnpm version](#pnpm-version) below)
 - [Docker](https://www.docker.com/) — [OrbStack](https://orbstack.dev/) recommended on macOS
 - [lefthook](https://github.com/evilmartians/lefthook) on the host (install via `brew install lefthook`)
 
@@ -96,7 +96,11 @@ Every `pnpm` and `pnpx` invocation runs inside a Docker container that has no ac
    export PATH="$HOME/.local/bin:$PATH"
    ```
 
-5. **Fix PATH order in `~/.zshrc`** — the standard pnpm setup block prepends `$PNPM_HOME` to PATH _after_ everything else, which would shadow the shim. Either delete the pnpm block (you don't need it any more — the shim handles pnpm) or move your `~/.local/bin` export to _after_ the `# pnpm end` marker so the shim wins PATH lookup.
+5. **Fix PATH order in `~/.zshrc`** — the standard pnpm setup block prepends `$PNPM_HOME` to PATH _after_ everything else, which would shadow the shim. Move your `~/.local/bin` export to _after_ the `# pnpm end` marker so the shim wins PATH lookup. Keep the pnpm block itself: the shim looks past itself on PATH to find your host pnpm and read its version.
+
+### pnpm version
+
+There is no `packageManager` field and nothing to bump. The shim reads your host's global pnpm version and passes it to Compose as `PNPM_VERSION`. The `dev` image is tagged `boject-cms-dev:pnpm-<version>`, so after a host `pnpm self-update` the next `pnpm`/`pnpx` call notices the running image is stale, rebuilds it (only the small pnpm layer) and recreates the container. VS Code's "Reopen in Container" doesn't go through the shim, so the devcontainer `initializeCommand` (`scripts/sync-pnpm-version.sh`) writes the same version into the repo-root `.env`, which Compose reads. That way VS Code and the shim always pick the same image, and the root `.env` keeps any other lines you add. Don't re-add `packageManager`, because pnpm would switch itself to the pinned version. Old `boject-cms-dev:pnpm-*` images pile up, so prune them occasionally (`docker image prune`). CI and the published image use the latest pnpm. To build the image with a fixed version, pass `--build-arg PNPM_VERSION=x.y.z`.
 
 6. **Add the `dev` alias to `~/.zshrc`**:
 
@@ -168,7 +172,7 @@ The container is an **opt-in** supply-chain hardening measure, not a hard requir
 
 **Setup:**
 
-1. Install Node.js 24 and pnpm 11 natively to match the container (pnpm's `packageManager` field pins the exact version). **Do not** install the host shims (One-time setup step 3); if you already did, remove `~/.local/bin` from the front of your PATH or delete `~/.local/bin/pnpm` and `~/.local/bin/pnpx`. `which pnpm` should resolve to your real pnpm, not the shim.
+1. Install Node.js 24 and a current pnpm natively. pnpm isn't pinned; CI uses the latest release. **Do not** install the host shims (One-time setup step 3); if you already did, remove `~/.local/bin` from the front of your PATH or delete `~/.local/bin/pnpm` and `~/.local/bin/pnpx`. `which pnpm` should resolve to your real pnpm, not the shim.
 
 2. Install lefthook on the host as usual (`brew install lefthook && lefthook install`). The git hooks just call `pnpm lint` / `pnpm typecheck` / `pnpm test`, which resolve to native pnpm when the shim isn't on PATH — no container involved.
 

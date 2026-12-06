@@ -1,12 +1,22 @@
 # syntax=docker/dockerfile:1.7
 
+# pnpm is unpinned: the image tracks the latest pnpm, matching the dev
+# container's "follow the host's global pnpm" policy (no `packageManager`
+# field). `--frozen-lockfile` below fails the build loudly if a new pnpm can't
+# honour the committed lockfile. Hold a version with
+# `--build-arg PNPM_VERSION=x.y.z`.
+ARG PNPM_VERSION=latest
+
 # ============================================================================
 # build stage — installs all deps, generates Prisma client, builds Nuxt
 # ============================================================================
 FROM node:24-alpine AS build
 
-# pnpm via corepack (shipped with Node 24)
-RUN corepack enable && corepack prepare pnpm@11.11.0 --activate
+# pnpm via corepack (shipped with Node 24). AUTO_PIN=0: don't write a
+# `packageManager` pin back into package.json.
+ARG PNPM_VERSION
+ENV COREPACK_ENABLE_AUTO_PIN=0
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 
 WORKDIR /workspace
 
@@ -41,7 +51,9 @@ RUN pnpm nuxt build
 # ============================================================================
 FROM node:24-alpine AS runtime
 
-RUN corepack enable && corepack prepare pnpm@11.11.0 --activate
+ARG PNPM_VERSION
+ENV COREPACK_ENABLE_AUTO_PIN=0
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 
 # bash for the entrypoint, curl for operator debugging
 RUN apk add --no-cache bash curl
