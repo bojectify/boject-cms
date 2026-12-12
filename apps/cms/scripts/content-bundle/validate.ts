@@ -125,8 +125,7 @@ function validateContentType(
   } else if (!isContentTypeIdentifier(c.identifier)) {
     errors.push({
       path: `${path}.identifier`,
-      message:
-        'identifier must be PascalCase (start with uppercase, alphanumeric only)',
+      message: `identifier '${c.identifier}' must be PascalCase (start with uppercase, alphanumeric only)`,
       code: IDENTIFIER_ISSUE_CODES.IDENTIFIER_CASE,
     });
   }
@@ -183,8 +182,7 @@ function validateField(
   } else if (!isFieldIdentifier(f.identifier)) {
     errors.push({
       path: `${path}.identifier`,
-      message:
-        'identifier must be camelCase (start with lowercase, alphanumeric only)',
+      message: `identifier '${f.identifier}' must be camelCase (start with lowercase, alphanumeric only)`,
       code: IDENTIFIER_ISSUE_CODES.IDENTIFIER_CASE,
     });
   } else if (isReservedFieldIdentifier(f.identifier)) {

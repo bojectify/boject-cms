@@ -59,8 +59,8 @@ export const bundleSelectWithoutChoices: Bundle = {
       ...baseContentType,
       fields: [
         ...baseContentType.fields,
-        field('status', FIELD_TYPES.SELECT, {
-          name: 'Status',
+        field('category', FIELD_TYPES.SELECT, {
+          name: 'Category',
           order: 1,
           options: {},
         }),
@@ -349,15 +349,31 @@ export function bundleWithIdentifiers(typeId: string, fieldId: string): Bundle {
   });
 }
 
-/** Message the PascalCase / camelCase / reserved rules emit (#451). */
-export const PASCAL_MESSAGE =
-  'identifier must be PascalCase (start with uppercase, alphanumeric only)';
-export const CAMEL_MESSAGE =
-  'identifier must be camelCase (start with lowercase, alphanumeric only)';
+/** Messages the PascalCase / camelCase rules emit for `value` (#451). */
+export const pascalMessage = (value: string) =>
+  `identifier '${value}' must be PascalCase (start with uppercase, alphanumeric only)`;
+export const camelMessage = (value: string) =>
+  `identifier '${value}' must be camelCase (start with lowercase, alphanumeric only)`;
+
+/** Full expected message for an IDENTIFIER_CASES row. */
+export function identifierCaseMessage(
+  typeId: string,
+  fieldId: string,
+  path: string,
+  code: 'IDENTIFIER_CASE' | 'RESERVED_IDENTIFIER'
+): string {
+  if (code === 'RESERVED_IDENTIFIER') {
+    return `Field identifier '${fieldId}' is reserved (it collides with a built-in entry field).`;
+  }
+  return path.endsWith('fields[1].identifier')
+    ? camelMessage(fieldId)
+    : pascalMessage(typeId);
+}
 
 /**
  * Identifier-rule cases: [typeId, fieldId, expected error path, expected code].
- * Shared with the CLI's vendored-validator test (Task 3).
+ * This table is a COPY: the other package's fixtures file carries an identical
+ * one (the CLI can't import from apps/cms) — keep the two identical.
  */
 export const IDENTIFIER_CASES: ReadonlyArray<
   readonly [string, string, string, 'IDENTIFIER_CASE' | 'RESERVED_IDENTIFIER']

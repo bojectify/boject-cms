@@ -130,7 +130,7 @@ describe('runSchemaValidate', () => {
     const r = await runSchemaValidate({ path, stdout, stderr });
     expect(r.exitCode).toBe(1);
     expect(lines).toContain(
-      '  - IDENTIFIER_CASE at contentTypes[0].identifier: identifier must be PascalCase (start with uppercase, alphanumeric only)'
+      "  - IDENTIFIER_CASE at contentTypes[0].identifier: identifier 'article' must be PascalCase (start with uppercase, alphanumeric only)"
     );
   });
 });

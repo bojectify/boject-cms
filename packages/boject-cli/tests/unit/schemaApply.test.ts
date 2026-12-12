@@ -165,6 +165,41 @@ describe('runSchemaApply', () => {
     expect(lines.some((l) => l.includes('Tag has 4 entries'))).toBe(true);
   });
 
+  it('prints the server error code on BUNDLE_INVALID when present', async () => {
+    handler.value = async () => ({
+      status: 400,
+      body: {
+        data: {
+          error: 'BUNDLE_INVALID',
+          errors: [
+            {
+              path: 'contentTypes[0].identifier',
+              message: "identifier 'article' must be PascalCase",
+              code: 'IDENTIFIER_CASE',
+            },
+            {
+              path: 'contentTypes[0].name',
+              message: 'must be a non-empty string',
+            },
+          ],
+        },
+      },
+    });
+    const r = await runSchemaApply({
+      cwd: workDir,
+      apiKey: 'k',
+      stdout,
+      stderr,
+    });
+    expect(r.exitCode).toBe(1);
+    expect(lines).toContain(
+      "  - IDENTIFIER_CASE at contentTypes[0].identifier: identifier 'article' must be PascalCase"
+    );
+    expect(lines).toContain(
+      '  - contentTypes[0].name: must be a non-empty string'
+    );
+  });
+
   it('retries once on SCHEMA_CHANGED_DURING_APPLY (409)', async () => {
     let calls = 0;
     handler.value = async () => {

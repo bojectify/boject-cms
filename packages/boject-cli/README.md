@@ -127,7 +127,7 @@ boject schema pull
 
 ### `boject schema validate [<path>]`
 
-Validates a bundle file's shape and runs the schema planner against an empty snapshot to surface cross-reference issues (e.g. a `RELATION` pointing at a content type that isn't declared in the same bundle). **No network — safe for pre-commit hooks.**
+Validates a bundle file's shape and runs the schema planner against an empty snapshot to surface cross-reference issues (e.g. a `RELATION` pointing at a content type that isn't declared in the same bundle). It also flags identifier problems: content-type identifiers must be PascalCase, field identifiers camelCase, and field identifiers must not use a reserved name (e.g. `status`, `id`). Issues that have a rule code print as `CODE at path: message`. **No network — safe for pre-commit hooks.**
 
 ```bash
 boject schema validate
@@ -138,6 +138,7 @@ boject schema validate ./content-types/schema.boject.json
 # ✗ Bundle invalid
 #   - field.type: Article.publishDate has invalid type "DATE"
 #   - relation: Article.author targets unknown content type "Auther"
+#   - IDENTIFIER_CASE at contentTypes[0].identifier: identifier 'article' must be PascalCase (start with uppercase, alphanumeric only)
 ```
 
 If `<path>` is omitted, falls back to the configured `schema.path`.

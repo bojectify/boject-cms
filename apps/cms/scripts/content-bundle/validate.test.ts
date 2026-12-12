@@ -14,9 +14,8 @@ import {
   bundleEntriesOnlyLowercaseType,
   bundleSharedEntryKeyAcrossTypes,
   bundleWithIdentifiers,
-  CAMEL_MESSAGE,
   IDENTIFIER_CASES,
-  PASCAL_MESSAGE,
+  identifierCaseMessage,
   bundleV1FlatEntry,
   bundleV2VersionedEntry,
   bundleVersionNinetyNine,
@@ -41,6 +40,7 @@ describe('validateBundle', () => {
     const result = validateBundle(bundleSelectWithoutChoices);
     expect(result.ok).toBe(false);
     expect(result.errors[0]?.path).toMatch(/contentTypes\[0\]\.fields\[1\]/);
+    expect(result.errors[0]?.message).toMatch(/choices/);
   });
 
   it('rejects RELATION field missing targetContentTypeIds and identifiers', () => {
@@ -204,15 +204,9 @@ describe('identifier rules (#451)', () => {
       const matches = result.errors.filter((e) => e.path === path);
       expect(matches).toHaveLength(1);
       expect(matches[0]?.code).toBe(code);
-      if (code === 'RESERVED_IDENTIFIER') {
-        expect(matches[0]?.message).toBe(
-          `Field identifier '${fieldId}' is reserved (it collides with a built-in entry field).`
-        );
-      } else if (path.endsWith('fields[1].identifier')) {
-        expect(matches[0]?.message).toBe(CAMEL_MESSAGE);
-      } else {
-        expect(matches[0]?.message).toBe(PASCAL_MESSAGE);
-      }
+      expect(matches[0]?.message).toBe(
+        identifierCaseMessage(typeId, fieldId, path, code)
+      );
     }
   );
 

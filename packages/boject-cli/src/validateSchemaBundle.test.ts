@@ -3,6 +3,7 @@ import { validateSchemaBundle } from './validateSchemaBundle.js';
 import {
   bundleWithIdentifiers,
   IDENTIFIER_CASES,
+  identifierCaseMessage,
 } from './validateSchemaBundle.fixtures.js';
 
 const validBundle = {
@@ -77,7 +78,12 @@ describe('validateSchemaBundle', () => {
       const r = validateSchemaBundle(bundleWithIdentifiers(typeId, fieldId));
       expect(r.ok).toBe(false);
       expect(r.issues).toContainEqual(
-        expect.objectContaining({ path, kind: 'shape', code })
+        expect.objectContaining({
+          path,
+          kind: 'shape',
+          code,
+          message: identifierCaseMessage(typeId, fieldId, path, code),
+        })
       );
     }
   );
