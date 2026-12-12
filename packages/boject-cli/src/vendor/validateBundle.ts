@@ -1,6 +1,7 @@
 // VENDORED from apps/cms/scripts/content-bundle/validate.ts.
 // The CLI is published standalone and cannot import from apps/cms/.
-// Keep this file in sync when the canonical version changes.
+// Mirror body changes from the canonical: tests/unit/vendorParity.test.ts
+// compares the two with imports and this leading comment ignored.
 
 import {
   FIELD_TYPES,

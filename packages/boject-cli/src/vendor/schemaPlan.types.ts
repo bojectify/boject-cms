@@ -1,6 +1,7 @@
 // VENDORED from apps/cms/scripts/content-bundle/schemaPlan.types.ts.
 // The CLI is published standalone and cannot import from apps/cms/.
-// Keep this file in sync when the canonical version changes.
+// Mirror body changes from the canonical: tests/unit/vendorParity.test.ts
+// compares the two with imports and this leading comment ignored.
 //
 // Type contract for the schema-as-code planner. The applier (Spec 3)
 // and CLI (Spec 5) both consume SchemaPlan as their interface.

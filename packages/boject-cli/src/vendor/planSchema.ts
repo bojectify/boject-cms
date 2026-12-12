@@ -1,6 +1,7 @@
 // VENDORED from apps/cms/scripts/content-bundle/planSchema.ts.
 // The CLI is published standalone and cannot import from apps/cms/.
-// Keep this file in sync when the canonical version changes.
+// Mirror body changes from the canonical: tests/unit/vendorParity.test.ts
+// compares the two with imports and this leading comment ignored.
 //
 // Pure planner. Diffs a desired schema bundle against a snapshot of
 // current DB state and produces a SchemaPlan. No side effects, no
