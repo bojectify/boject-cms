@@ -5,6 +5,10 @@ import { detectPackageManager } from '../../src/packageManager.js';
 
 const pnpm = detectPackageManager('pnpm/9.0.0 npm/? node/v22');
 const npm = detectPackageManager('npm/10.0.0 node/v22');
+const bun = detectPackageManager('bun/1.1.30 npm/? node/v22.6.0 darwin arm64');
+const yarn = detectPackageManager(
+  'yarn/1.22.22 npm/? node/v22.6.0 darwin arm64'
+);
 
 const renderReadme = (
   params: Omit<ReadmeParams, 'packageManager'> &
@@ -367,6 +371,24 @@ describe('renderReadme uses the detected runner (#555)', () => {
 
     it('omits the pnpm-only release-age note', () => {
       expect(out).not.toContain('minimum release age');
+    });
+  });
+
+  describe('bun', () => {
+    const out = renderReadme({ ...base, packageManager: bun });
+
+    it('runs commands through bun run', () => {
+      expect(out).toContain('bun run boject schema pull');
+      expect(out).toContain('bun run upgrade');
+    });
+  });
+
+  describe('yarn 1', () => {
+    const out = renderReadme({ ...base, packageManager: yarn });
+
+    it('runs commands through yarn', () => {
+      expect(out).toContain('yarn boject schema pull');
+      expect(out).toContain('yarn run upgrade');
     });
   });
 });

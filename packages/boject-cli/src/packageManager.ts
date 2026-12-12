@@ -60,7 +60,7 @@ const BUN: PackageManagerInfo = {
 export function detectPackageManager(
   userAgent: string | undefined
 ): PackageManagerInfo {
-  const token = (userAgent ?? '').trim().split(/\s+/)[0] ?? '';
+  const token = (userAgent ?? '').trim().split(/\s+/)[0];
   const name = token.split('/')[0];
   switch (name) {
     case PACKAGE_MANAGERS.pnpm:
