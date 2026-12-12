@@ -50,6 +50,10 @@ async function scaffold(
     renderDockerfile({ imageTag: `ghcr.io/bojectify/boject-cms:${tag}` })
   );
   await writeFile(join(cwd, '.dockerignore'), DOCKERIGNORE);
+  await writeFile(
+    join(cwd, 'package.json'),
+    JSON.stringify({ scripts: { boject: `npx @boject/cli@${tag}` } })
+  );
 }
 
 describe('runDoctor', () => {

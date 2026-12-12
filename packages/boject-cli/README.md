@@ -106,6 +106,8 @@ Re-run it any time, for example after an upgrade or in CI.
 | `deploy-dockerfile`         | advice   | any          | The project has no `Dockerfile` at all. Prints one that builds the deployable image from your pinned CMS image and `content-types/`.    |
 | `dockerignore-missing`      | warning  | any          | A `Dockerfile` exists but `.dockerignore` doesn't, so the build context sends everything.                                               |
 | `dockerfile-from-tag`       | warning  | any          | The `Dockerfile` `FROM` tag differs from the `docker-compose.yml` image tag.                                                            |
+| `cli-script`                | advice   | any          | `package.json` has no `boject` script pinning `@boject/cli@<version>`. Prints the line to add, for your package manager.                |
+| `cli-pin-version`           | advice   | any          | An `@boject/cli@<version>` pin in `package.json` or `.mcp.json` differs from the `docker-compose.yml` image tag.                        |
 | `stale-bootstrap-key`       | warning  | any          | `BOJECT_BOOTSTRAP_API_KEY` in `.env` points at a different key from the one your CLI uses. Prints key prefixes only.                    |
 
 Missing files are not drift by themselves, except for the deploy files in the table above: no `Dockerfile` is `deploy-dockerfile` advice, and a `Dockerfile` without a `.dockerignore` is a `dockerignore-missing` warning. Otherwise a check that has nothing to look at (no `.env`, not a git repository) is reported as skipped, and skipped checks never affect the exit code, so `doctor` is safe to run in CI on a project that doesn't keep its env files in the repo.

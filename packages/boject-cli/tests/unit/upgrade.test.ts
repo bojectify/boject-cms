@@ -930,7 +930,10 @@ describe('CLI pin (#555)', () => {
     const { out, err } = await run({ to: '1.4.0' });
     expect(cliVersionOnNpm).not.toHaveBeenCalled();
     expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
-    expect(out).not.toContain('CLI pin');
+    // The drift pre-flight may now print its own cli-script / cli-pin-version
+    // advice (or skip lines); assert only on upgrade's own pin messages.
+    expect(out).not.toContain('CLI pinned to');
+    expect(out).not.toContain('CLI pin left');
     expect(err).not.toContain('pin');
   });
 
@@ -963,7 +966,10 @@ describe('CLI pin (#555)', () => {
     const { out, err } = await run({ to: '0.0.4' });
     expect(cliVersionOnNpm).not.toHaveBeenCalled();
     expect(cliPinModule.writePinFile).not.toHaveBeenCalled();
-    expect(out).not.toContain('CLI pin');
+    // The drift pre-flight may now print its own cli-script / cli-pin-version
+    // advice (or skip lines); assert only on upgrade's own pin messages.
+    expect(out).not.toContain('CLI pinned to');
+    expect(out).not.toContain('CLI pin left');
     expect(err).not.toContain('pin');
   });
 

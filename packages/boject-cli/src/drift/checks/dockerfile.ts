@@ -6,24 +6,12 @@ import {
   renderDockerfileSnippet,
 } from '../scaffoldSnippets.js';
 import type { DriftCheck, DriftContext } from '../types.js';
+import { composeImage } from './composeImage.js';
 
 const NOTES_VERSION = '0.0.4';
 
 const ENV_LEAK_DETAIL =
   'Without a .dockerignore, `docker build` sends everything in the project, including .env, to the builder.';
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
-
-/** The compose `services.cms.image` ref, or null when absent. */
-function composeImage(ctx: DriftContext): string | null {
-  const services = ctx.compose?.services;
-  if (!isRecord(services)) return null;
-  const cms = services.cms;
-  if (!isRecord(cms)) return null;
-  return typeof cms.image === 'string' && cms.image !== '' ? cms.image : null;
-}
 
 /**
  * Every check here needs the compose cms image (to know which FROM lines are
