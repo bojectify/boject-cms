@@ -1,4 +1,5 @@
 import { FIELD_TYPES, type FieldTypeName } from './fieldTypes';
+import { FIELD_IDENTIFIER_RE } from './identifiers';
 
 // Content-type field types that can be rendered as a results-table column.
 // Object-const source of truth (mirrors fieldTypes.ts). Excludes TEXTAREA +
@@ -28,10 +29,6 @@ export function isColumnableFieldType(
   return typeof type === 'string' && COLUMNABLE_SET.has(type);
 }
 
-// Content-type field identifiers are camelCase; reject anything else so a junk /
-// system ($-prefixed) token never reaches the engine projection.
-const FIELD_ID = /^[a-z][a-zA-Z0-9]*$/;
-
 /** Parse the `?columns=` query value (string, repeated array, or absent) into camelCase ids, de-duplicated. */
 export function parseColumnsParam(raw: unknown): string[] {
   const parts = Array.isArray(raw)
@@ -40,7 +37,9 @@ export function parseColumnsParam(raw: unknown): string[] {
       ? raw.split(',')
       : [];
   return [
-    ...new Set(parts.map((s) => s.trim()).filter((s) => FIELD_ID.test(s))),
+    ...new Set(
+      parts.map((s) => s.trim()).filter((s) => FIELD_IDENTIFIER_RE.test(s))
+    ),
   ];
 }
 

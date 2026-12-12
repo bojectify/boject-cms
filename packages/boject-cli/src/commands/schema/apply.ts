@@ -134,10 +134,14 @@ function printApplyError(err: unknown, stderr: (l: string) => void): void {
   if (err instanceof HttpError && err.code === 'BUNDLE_INVALID') {
     stderr('✗ Bundle invalid');
     const data = err.data as {
-      errors?: Array<{ path: string; message: string }>;
+      errors?: Array<{ path: string; message: string; code?: string }>;
     } | null;
     for (const e of data?.errors ?? []) {
-      stderr(`  - ${e.path}: ${e.message}`);
+      stderr(
+        e.code
+          ? `  - ${e.code} at ${e.path}: ${e.message}`
+          : `  - ${e.path}: ${e.message}`
+      );
     }
     return;
   }

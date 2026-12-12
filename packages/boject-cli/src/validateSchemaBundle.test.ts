@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { validateSchemaBundle } from './validateSchemaBundle.js';
+import {
+  bundleWithIdentifiers,
+  IDENTIFIER_CASES,
+  identifierCaseMessage,
+} from './validateSchemaBundle.fixtures.js';
 
 const validBundle = {
   version: 2,
@@ -65,5 +70,27 @@ describe('validateSchemaBundle', () => {
     const r = validateSchemaBundle(bundle);
     expect(r.ok).toBe(false);
     expect(r.issues.some((i) => i.kind === 'plan')).toBe(true);
+  });
+
+  it.each(IDENTIFIER_CASES)(
+    'flags type %j / field %j at %s with code %s',
+    (typeId, fieldId, path, code) => {
+      const r = validateSchemaBundle(bundleWithIdentifiers(typeId, fieldId));
+      expect(r.ok).toBe(false);
+      expect(r.issues).toContainEqual(
+        expect.objectContaining({
+          path,
+          kind: 'shape',
+          code,
+          message: identifierCaseMessage(typeId, fieldId, path, code),
+        })
+      );
+    }
+  );
+
+  it('accepts conforming identifiers', () => {
+    expect(
+      validateSchemaBundle(bundleWithIdentifiers('Article', 'body')).ok
+    ).toBe(true);
   });
 });

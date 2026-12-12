@@ -57,6 +57,14 @@ const PAIRS: Array<{ canonical: string; vendored: string }> = [
     canonical: 'packages/create-boject-cms/src/templates/apiKey.ts',
     vendored: 'packages/boject-cli/src/vendor/scaffoldApiKey.ts',
   },
+  {
+    canonical: 'apps/cms/utils/identifiers.ts',
+    vendored: 'packages/boject-cli/src/vendor/identifiers.ts',
+  },
+  {
+    canonical: 'apps/cms/utils/reservedFieldIdentifiers.ts',
+    vendored: 'packages/boject-cli/src/vendor/reservedFieldIdentifiers.ts',
+  },
 ];
 
 describe('vendored files are byte-identical to canonicals', () => {

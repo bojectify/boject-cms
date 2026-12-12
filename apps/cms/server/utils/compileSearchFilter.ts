@@ -1,4 +1,5 @@
 import { FIELD_TYPES, type FieldTypeName } from '../../utils/fieldTypes';
+import { FIELD_IDENTIFIER_RE } from '../../utils/identifiers';
 import {
   ARITY,
   OPERATORS,
@@ -10,10 +11,6 @@ import {
   isSystemFieldId,
 } from '../../utils/queryBuilder/systemFields';
 import { datetimeToEpoch } from './searchDocument';
-
-// Content-type field identifiers are camelCase; reject anything else so a
-// malformed field 400s rather than silently matching nothing / injecting.
-const FIELD_ID = /^[a-z][a-zA-Z0-9]*$/;
 
 /** Thrown on an invalid field / operator / value combination → 400 (REST) / BAD_USER_INPUT (GraphQL). */
 export class SearchInputError extends Error {}
@@ -197,7 +194,7 @@ export function compileSearchFilter(
     type = sys.type;
     path = sys.enginePath;
   } else {
-    if (!FIELD_ID.test(field)) {
+    if (!FIELD_IDENTIFIER_RE.test(field)) {
       throw new SearchInputError(`Invalid filter field "${field}"`);
     }
     type = fieldTypes[field];

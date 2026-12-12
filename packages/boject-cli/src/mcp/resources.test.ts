@@ -54,6 +54,8 @@ describe('knowledge resources', () => {
     const text = (res.contents[0] as { text: string }).text;
     expect(text).toContain('/^[A-Z][a-zA-Z0-9]*$/');
     expect(text).toContain('/^[a-z][a-zA-Z0-9]*$/');
+    expect(text).toContain('entryKey');
+    expect(text).toContain('publishedAt');
     await client.close();
     await server.close();
   });

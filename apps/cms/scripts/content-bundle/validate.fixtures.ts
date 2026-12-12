@@ -59,8 +59,8 @@ export const bundleSelectWithoutChoices: Bundle = {
       ...baseContentType,
       fields: [
         ...baseContentType.fields,
-        field('status', FIELD_TYPES.SELECT, {
-          name: 'Status',
+        field('category', FIELD_TYPES.SELECT, {
+          name: 'Category',
           order: 1,
           options: {},
         }),
@@ -330,3 +330,113 @@ export const bundleJsonInvalid: Bundle = makeBundle({
 export const bundleEntriesOnlyJsonInvalid: Bundle = makeBundle({
   entries: [cryptogramEntry('oops')],
 });
+
+/**
+ * One content type with an ENTRY_TITLE `title` field plus one TEXT field
+ * carrying `fieldId` — the vehicle for the identifier-rule (#451) cases.
+ */
+export function bundleWithIdentifiers(typeId: string, fieldId: string): Bundle {
+  return makeBundle({
+    contentTypes: [
+      ct(typeId, { name: 'Article' }, [
+        field('title', FIELD_TYPES.ENTRY_TITLE, {
+          name: 'Title',
+          required: true,
+        }),
+        field(fieldId, FIELD_TYPES.TEXT, { name: 'Body', order: 1 }),
+      ]),
+    ],
+  });
+}
+
+/** Messages the PascalCase / camelCase rules emit for `value` (#451). */
+export const pascalMessage = (value: string) =>
+  `identifier '${value}' must be PascalCase (start with uppercase, alphanumeric only)`;
+export const camelMessage = (value: string) =>
+  `identifier '${value}' must be camelCase (start with lowercase, alphanumeric only)`;
+
+/** Full expected message for an IDENTIFIER_CASES row. */
+export function identifierCaseMessage(
+  typeId: string,
+  fieldId: string,
+  path: string,
+  code: 'IDENTIFIER_CASE' | 'RESERVED_IDENTIFIER'
+): string {
+  if (code === 'RESERVED_IDENTIFIER') {
+    return `Field identifier '${fieldId}' is reserved (it collides with a built-in entry field).`;
+  }
+  return path.endsWith('fields[1].identifier')
+    ? camelMessage(fieldId)
+    : pascalMessage(typeId);
+}
+
+/**
+ * Identifier-rule cases: [typeId, fieldId, expected error path, expected code].
+ * This table is a COPY: the other package's fixtures file carries an identical
+ * one (the CLI can't import from apps/cms) — keep the two identical.
+ */
+export const IDENTIFIER_CASES: ReadonlyArray<
+  readonly [string, string, string, 'IDENTIFIER_CASE' | 'RESERVED_IDENTIFIER']
+> = [
+  ['article', 'body', 'contentTypes[0].identifier', 'IDENTIFIER_CASE'],
+  ['my-type', 'body', 'contentTypes[0].identifier', 'IDENTIFIER_CASE'],
+  ['my_type', 'body', 'contentTypes[0].identifier', 'IDENTIFIER_CASE'],
+  ['2ndType', 'body', 'contentTypes[0].identifier', 'IDENTIFIER_CASE'],
+  ['Café', 'body', 'contentTypes[0].identifier', 'IDENTIFIER_CASE'],
+  [
+    'Article',
+    'Title',
+    'contentTypes[0].fields[1].identifier',
+    'IDENTIFIER_CASE',
+  ],
+  [
+    'Article',
+    'first-name',
+    'contentTypes[0].fields[1].identifier',
+    'IDENTIFIER_CASE',
+  ],
+  [
+    'Article',
+    'first name',
+    'contentTypes[0].fields[1].identifier',
+    'IDENTIFIER_CASE',
+  ],
+  [
+    'Article',
+    '2ndTitle',
+    'contentTypes[0].fields[1].identifier',
+    'IDENTIFIER_CASE',
+  ],
+  [
+    'Article',
+    'status',
+    'contentTypes[0].fields[1].identifier',
+    'RESERVED_IDENTIFIER',
+  ],
+  [
+    'Article',
+    'entryKey',
+    'contentTypes[0].fields[1].identifier',
+    'RESERVED_IDENTIFIER',
+  ],
+];
+
+/** Entries-only bundle (no contentTypes) whose entry type is lowercase. */
+export const bundleEntriesOnlyLowercaseType = {
+  version: 2,
+  exportedAt: '2026-05-13T00:00:00.000Z',
+  portable: true,
+  entries: [
+    {
+      id: null,
+      contentTypeId: null,
+      contentTypeIdentifier: 'lowercase',
+      entryTitle: 'Hello',
+      entryKey: 'hello',
+      slug: null,
+      versions: [
+        { status: CONTENT_STATUSES.PUBLISHED, data: {}, publishedAt: null },
+      ],
+    },
+  ],
+};

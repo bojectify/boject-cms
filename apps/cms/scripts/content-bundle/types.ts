@@ -67,6 +67,8 @@ export type BundleMode = 'schema' | 'entries' | 'all';
 export interface ValidationError {
   path: string;
   message: string;
+  /** Machine-readable issue code (#451); absent for errors without a dedicated rule code. */
+  code?: string;
 }
 
 export type ConflictErrorKind =

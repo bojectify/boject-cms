@@ -115,4 +115,22 @@ describe('runSchemaValidate', () => {
     expect(r.exitCode).toBe(1);
     expect(lines.some((l) => /Auther|target/i.test(l))).toBe(true);
   });
+
+  it('prints the issue code for a bad-casing identifier', async () => {
+    const path = join(workDir, 'schema.boject.json');
+    await writeFile(
+      path,
+      JSON.stringify({
+        ...VALID_BUNDLE,
+        contentTypes: [
+          { ...VALID_BUNDLE.contentTypes[0], identifier: 'article' },
+        ],
+      })
+    );
+    const r = await runSchemaValidate({ path, stdout, stderr });
+    expect(r.exitCode).toBe(1);
+    expect(lines).toContain(
+      "  - IDENTIFIER_CASE at contentTypes[0].identifier: identifier 'article' must be PascalCase (start with uppercase, alphanumeric only)"
+    );
+  });
 });

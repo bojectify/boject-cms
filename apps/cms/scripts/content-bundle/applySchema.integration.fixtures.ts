@@ -46,7 +46,7 @@ export const articleTitleOnly: Bundle = makeBundle({
 
 /**
  * Article carrying a reserved field identifier (`status` collides with the
- * built-in entry envelope field) — rejected by applySchema's per-field check.
+ * built-in entry envelope field) — rejected by validateBundle (#451); the status field is at fields[1].
  */
 export const articleWithReservedField: Bundle = makeBundle({
   contentTypes: [
@@ -59,6 +59,11 @@ export const articleWithReservedField: Bundle = makeBundle({
       }),
     ]),
   ],
+});
+
+/** Bundle whose content-type identifier is lowercase (#451) — rejected by validateBundle. */
+export const lowercaseTypeBundle: Bundle = makeBundle({
+  contentTypes: [ct('article', { name: 'Article' }, [titleField()])],
 });
 
 /** Post whose SELECT `category` field gains an extra choice ('opinion'). */

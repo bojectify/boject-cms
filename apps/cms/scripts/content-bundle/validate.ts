@@ -8,6 +8,12 @@ import {
   CONTENT_STATUS_NAMES,
   isContentStatusName,
 } from '../../utils/contentStatus';
+import {
+  IDENTIFIER_ISSUE_CODES,
+  isContentTypeIdentifier,
+  isFieldIdentifier,
+} from '../../utils/identifiers';
+import { isReservedFieldIdentifier } from '../../utils/reservedFieldIdentifiers';
 import { isObject } from '../../utils/isObject';
 import { jsonFieldValueError } from '../../utils/jsonFieldValue';
 import type {
@@ -116,6 +122,12 @@ function validateContentType(
       path: `${path}.identifier`,
       message: 'must be a non-empty string',
     });
+  } else if (!isContentTypeIdentifier(c.identifier)) {
+    errors.push({
+      path: `${path}.identifier`,
+      message: `identifier '${c.identifier}' must be PascalCase (start with uppercase, alphanumeric only)`,
+      code: IDENTIFIER_ISSUE_CODES.IDENTIFIER_CASE,
+    });
   }
   if (typeof c.name !== 'string' || !c.name) {
     errors.push({
@@ -166,6 +178,18 @@ function validateField(
     errors.push({
       path: `${path}.identifier`,
       message: 'must be a non-empty string',
+    });
+  } else if (!isFieldIdentifier(f.identifier)) {
+    errors.push({
+      path: `${path}.identifier`,
+      message: `identifier '${f.identifier}' must be camelCase (start with lowercase, alphanumeric only)`,
+      code: IDENTIFIER_ISSUE_CODES.IDENTIFIER_CASE,
+    });
+  } else if (isReservedFieldIdentifier(f.identifier)) {
+    errors.push({
+      path: `${path}.identifier`,
+      message: `Field identifier '${f.identifier}' is reserved (it collides with a built-in entry field).`,
+      code: IDENTIFIER_ISSUE_CODES.RESERVED_IDENTIFIER,
     });
   }
   if (!isFieldTypeName(f.type)) {

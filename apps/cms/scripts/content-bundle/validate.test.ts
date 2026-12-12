@@ -11,7 +11,11 @@ import {
   bundlePortableEmptyEntryTitle,
   bundleRelationMissingTargets,
   bundleSelectWithoutChoices,
+  bundleEntriesOnlyLowercaseType,
   bundleSharedEntryKeyAcrossTypes,
+  bundleWithIdentifiers,
+  IDENTIFIER_CASES,
+  identifierCaseMessage,
   bundleV1FlatEntry,
   bundleV2VersionedEntry,
   bundleVersionNinetyNine,
@@ -36,6 +40,7 @@ describe('validateBundle', () => {
     const result = validateBundle(bundleSelectWithoutChoices);
     expect(result.ok).toBe(false);
     expect(result.errors[0]?.path).toMatch(/contentTypes\[0\]\.fields\[1\]/);
+    expect(result.errors[0]?.message).toMatch(/choices/);
   });
 
   it('rejects RELATION field missing targetContentTypeIds and identifiers', () => {
@@ -187,5 +192,55 @@ describe('validateBundle — JSON field values (#497)', () => {
 
   it('cannot check an entries-only bundle (field types unknown offline)', () => {
     expect(validateBundle(bundleEntriesOnlyJsonInvalid).ok).toBe(true);
+  });
+});
+
+describe('identifier rules (#451)', () => {
+  it.each(IDENTIFIER_CASES)(
+    'type %j / field %j -> %s %s',
+    (typeId, fieldId, path, code) => {
+      const result = validateBundle(bundleWithIdentifiers(typeId, fieldId));
+      expect(result.ok).toBe(false);
+      const matches = result.errors.filter((e) => e.path === path);
+      expect(matches).toHaveLength(1);
+      expect(matches[0]?.code).toBe(code);
+      expect(matches[0]?.message).toBe(
+        identifierCaseMessage(typeId, fieldId, path, code)
+      );
+    }
+  );
+
+  it('accepts conforming identifiers', () => {
+    expect(validateBundle(bundleWithIdentifiers('Article', 'body'))).toEqual({
+      ok: true,
+      errors: [],
+    });
+  });
+
+  it('leaves an empty type identifier with only the non-empty error', () => {
+    const result = validateBundle(bundleWithIdentifiers('', 'body'));
+    expect(result.errors).toEqual([
+      {
+        path: 'contentTypes[0].identifier',
+        message: 'must be a non-empty string',
+      },
+    ]);
+  });
+
+  it('leaves an empty field identifier with only the non-empty error', () => {
+    const result = validateBundle(bundleWithIdentifiers('Article', ''));
+    expect(result.errors).toEqual([
+      {
+        path: 'contentTypes[0].fields[1].identifier',
+        message: 'must be a non-empty string',
+      },
+    ]);
+  });
+
+  it('does not case-check entry contentTypeIdentifier in an entries-only bundle', () => {
+    const result = validateBundle(bundleEntriesOnlyLowercaseType);
+    expect(
+      result.errors.find((e) => e.code === 'IDENTIFIER_CASE')
+    ).toBeUndefined();
   });
 });

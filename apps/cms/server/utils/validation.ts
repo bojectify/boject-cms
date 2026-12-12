@@ -1,4 +1,8 @@
 import { createError } from 'h3';
+import {
+  CONTENT_TYPE_IDENTIFIER_RE,
+  FIELD_IDENTIFIER_RE,
+} from '../../utils/identifiers';
 import { isReservedFieldIdentifier } from '../../utils/reservedFieldIdentifiers';
 
 const UUID_RE =
@@ -54,8 +58,6 @@ export function toCamelCase(str: string): string {
   return pascal.charAt(0).toLowerCase() + pascal.slice(1);
 }
 
-const FIELD_IDENTIFIER_RE = /^[a-z][a-zA-Z0-9]*$/;
-
 export function assertFieldIdentifier(value: unknown, field: string): string {
   if (typeof value !== 'string' || !FIELD_IDENTIFIER_RE.test(value)) {
     throw createError({
@@ -72,10 +74,8 @@ export function assertFieldIdentifier(value: unknown, field: string): string {
   return value;
 }
 
-const IDENTIFIER_RE = /^[A-Z][a-zA-Z0-9]*$/;
-
 export function assertIdentifier(value: unknown, field: string): string {
-  if (typeof value !== 'string' || !IDENTIFIER_RE.test(value)) {
+  if (typeof value !== 'string' || !CONTENT_TYPE_IDENTIFIER_RE.test(value)) {
     throw createError({
       statusCode: 400,
       statusMessage: `${field} must be PascalCase (start with uppercase, alphanumeric only)`,
