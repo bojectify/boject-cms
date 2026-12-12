@@ -241,6 +241,8 @@ describe('DRIFT_CHECKS', () => {
       'deploy-dockerfile',
       'dockerignore-missing',
       'dockerfile-from-tag',
+      'cli-script',
+      'cli-pin-version',
     ]);
   });
 });

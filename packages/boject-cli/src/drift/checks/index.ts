@@ -1,5 +1,6 @@
 import type { DriftCheck } from '../types.js';
 import { cliApiKey } from './cliApiKey.js';
+import { cliPinVersion, cliScript } from './cliPin.js';
 import {
   deployDockerfile,
   dockerfileFromTag,
@@ -17,4 +18,6 @@ export const DRIFT_CHECKS: readonly DriftCheck[] = [
   deployDockerfile,
   dockerignoreMissing,
   dockerfileFromTag,
+  cliScript,
+  cliPinVersion,
 ];

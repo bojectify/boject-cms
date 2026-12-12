@@ -80,7 +80,9 @@ Before changing anything, `upgrade` runs the same drift checks as [`boject docto
 
 `upgrade` also updates the `FROM` tag in a `Dockerfile` that builds from the same image as `docker-compose.yml`. A `Dockerfile` with no plain-tag `FROM` of that image (another image, a digest, or a `${VAR}` tag) is left unchanged, with a note. An unreadable `Dockerfile` is skipped with a warning. `--dry-run` shows the change, and `--check` warns when the two tags already differ.
 
-The drift report goes to stdout. The checks only read your files; the image tag in `docker-compose.yml` and a matching `Dockerfile` `FROM` tag are the only things `upgrade` writes.
+On the official image, `upgrade` also moves the exact `@boject/cli@<version>` pins that `create-boject-cms` writes into `package.json` scripts and `.mcp.json`, so the CLI you run stays in step with the image. It only does so when the new version exists on npm; otherwise it leaves the pins and warns. A non-release target such as `dev`, or a project on another image, leaves them alone. `--dry-run` shows the change, and `--check` warns when a pin differs from the compose tag.
+
+The drift report goes to stdout. The checks only read your files; the image tag in `docker-compose.yml`, a matching `Dockerfile` `FROM` tag, and exact `@boject/cli@<version>` pins in `package.json` and `.mcp.json` are the only things `upgrade` writes.
 
 ### `boject doctor`
 
@@ -104,6 +106,8 @@ Re-run it any time, for example after an upgrade or in CI.
 | `deploy-dockerfile`         | advice   | any          | The project has no `Dockerfile` at all. Prints one that builds the deployable image from your pinned CMS image and `content-types/`.    |
 | `dockerignore-missing`      | warning  | any          | A `Dockerfile` exists but `.dockerignore` doesn't, so the build context sends everything.                                               |
 | `dockerfile-from-tag`       | warning  | any          | The `Dockerfile` `FROM` tag differs from the `docker-compose.yml` image tag.                                                            |
+| `cli-script`                | advice   | any          | `package.json` has no `boject` script pinning `@boject/cli@<version>`. Prints the line to add, for your package manager.                |
+| `cli-pin-version`           | advice   | any          | An `@boject/cli@<version>` pin in `package.json` or `.mcp.json` differs from the `docker-compose.yml` image tag.                        |
 | `stale-bootstrap-key`       | warning  | any          | `BOJECT_BOOTSTRAP_API_KEY` in `.env` points at a different key from the one your CLI uses. Prints key prefixes only.                    |
 
 Missing files are not drift by themselves, except for the deploy files in the table above: no `Dockerfile` is `deploy-dockerfile` advice, and a `Dockerfile` without a `.dockerignore` is a `dockerignore-missing` warning. Otherwise a check that has nothing to look at (no `.env`, not a git repository) is reported as skipped, and skipped checks never affect the exit code, so `doctor` is safe to run in CI on a project that doesn't keep its env files in the repo.

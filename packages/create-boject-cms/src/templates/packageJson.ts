@@ -1,8 +1,17 @@
+import type { PackageManagerInfo } from '../packageManager.js';
+
 export interface PackageJsonParams {
   name: string;
+  packageManager: PackageManagerInfo;
+  /** The `@boject/cli` version the `boject` script is pinned to. */
+  cliVersion: string;
 }
 
-export function renderPackageJson({ name }: PackageJsonParams): string {
+export function renderPackageJson({
+  name,
+  packageManager,
+  cliVersion,
+}: PackageJsonParams): string {
   const pkg = {
     name,
     version: '0.1.0',
@@ -11,7 +20,8 @@ export function renderPackageJson({ name }: PackageJsonParams): string {
       start: 'docker compose up -d',
       stop: 'docker compose down',
       logs: 'docker compose logs -f cms',
-      upgrade: 'npx @boject/cli@latest upgrade',
+      boject: packageManager.dlx(`@boject/cli@${cliVersion}`),
+      upgrade: `${packageManager.dlx('@boject/cli@latest')} upgrade`,
     },
   };
   return JSON.stringify(pkg, null, 2) + '\n';

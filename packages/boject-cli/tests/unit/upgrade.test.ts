@@ -24,6 +24,17 @@ vi.mock('../../src/dockerfile.js', async () => {
   };
 });
 
+vi.mock('../../src/npmRegistry.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../src/npmRegistry.js')>();
+  return { ...actual, cliVersionOnNpm: vi.fn() };
+});
+
+vi.mock('../../src/cliPin.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/cliPin.js')>();
+  return { ...actual, writePinFile: vi.fn(actual.writePinFile) };
+});
+
 vi.mock('../../src/health.js', () => ({
   pollHealth: vi.fn(),
 }));
@@ -31,6 +42,8 @@ vi.mock('../../src/health.js', () => ({
 import { listTags } from '../../src/registry.js';
 import { pollHealth } from '../../src/health.js';
 import * as dockerfileModule from '../../src/dockerfile.js';
+import { cliVersionOnNpm } from '../../src/npmRegistry.js';
+import * as cliPinModule from '../../src/cliPin.js';
 
 const FIXTURE = `services:
   cms:
@@ -61,6 +74,13 @@ beforeEach(async () => {
   vi.mocked(dockerfileModule.writeDockerfile)
     .mockReset()
     .mockImplementation(actualDockerfile.writeDockerfile);
+  vi.mocked(cliVersionOnNpm).mockReset().mockResolvedValue({ available: true });
+  const actualPin = await vi.importActual<typeof import('../../src/cliPin.js')>(
+    '../../src/cliPin.js'
+  );
+  vi.mocked(cliPinModule.writePinFile)
+    .mockReset()
+    .mockImplementation(actualPin.writePinFile);
 });
 
 afterEach(async () => {
@@ -783,5 +803,284 @@ describe('Dockerfile FROM (#523)', () => {
       expect(message).toBe('Update available: 1.0.0 → 1.1.0');
       expect(err).toMatch(WARNING);
     });
+  });
+});
+
+describe('CLI pin (#555)', () => {
+  const IMG = 'ghcr.io/bojectify/boject-cms';
+  const composePath = () => join(workDir, 'docker-compose.yml');
+  const pkgPath = () => join(workDir, 'package.json');
+  const mcpPath = () => join(workDir, '.mcp.json');
+  const pkgAt = (v: string) =>
+    `{\n  "name": "site",\n  "scripts": {\n    "boject": "pnpm dlx @boject/cli@${v}",\n    "upgrade": "pnpm dlx @boject/cli@latest upgrade"\n  }\n}\n`;
+  const mcpAt = (v: string) =>
+    `{\n  "mcpServers": {\n    "boject": { "command": "npx", "args": ["-y", "@boject/cli@${v}", "mcp"] }\n  }\n}\n`;
+
+  async function setup(
+    opts: { image?: string; pkg?: string | null; mcp?: string | null } = {}
+  ) {
+    await writeFile(
+      composePath(),
+      FIXTURE.replace(`${IMG}:1.0.0`, opts.image ?? `${IMG}:0.0.3`)
+    );
+    const pkg = opts.pkg === undefined ? pkgAt('0.0.3') : opts.pkg;
+    const mcp = opts.mcp === undefined ? mcpAt('0.0.3') : opts.mcp;
+    if (pkg !== null) await writeFile(pkgPath(), pkg);
+    if (mcp !== null) await writeFile(mcpPath(), mcp);
+  }
+
+  async function run(flags: Parameters<typeof runUpgrade>[0]['flags']) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const result = await runUpgrade({
+      cwd: workDir,
+      runner,
+      flags,
+      cliVersion: flags?.to ?? '0.0.4',
+      shellEnv: {},
+      isGitIgnored: async () => true,
+      stdout: (l) => out.push(l),
+      stderr: (l) => err.push(l),
+    });
+    return { ...result, out: out.join('\n'), err: err.join('\n') };
+  }
+
+  it('real run rewrites both pins and says so', async () => {
+    await setup();
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { exitCode, out } = await run({ to: '0.0.4' });
+    expect(exitCode).toBe(0);
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.4'));
+    expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.4'));
+    expect(out).toContain(
+      'CLI pinned to @boject/cli@0.0.4 in package.json, .mcp.json; commit with docker-compose.yml.'
+    );
+    expect(cliVersionOnNpm).toHaveBeenCalledWith('0.0.4');
+  });
+
+  it('names only the files that exist', async () => {
+    await setup({ mcp: null });
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '0.0.4' });
+    expect(out).toContain('in package.json;');
+    expect(out).not.toContain('.mcp.json;');
+  });
+
+  it('--dry-run shows each pin diff and writes nothing', async () => {
+    await setup();
+    const { message } = await run({ to: '0.0.4', dryRun: true });
+    expect(message).toContain('--- package.json (dry run)');
+    expect(message).toContain('- "boject": "pnpm dlx @boject/cli@0.0.3",');
+    expect(message).toContain('+ "boject": "pnpm dlx @boject/cli@0.0.4",');
+    expect(message).toContain('--- .mcp.json (dry run)');
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+    expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.3'));
+  });
+
+  describe('version not on npm', () => {
+    const WARNING =
+      "Warning: @boject/cli@0.0.4 isn't available on npm (HTTP 404); CLI pin left at 0.0.3. Set it by hand once it's published.";
+    beforeEach(() => {
+      vi.mocked(cliVersionOnNpm).mockResolvedValue({
+        available: false,
+        reason: 'HTTP 404',
+      });
+    });
+
+    it('real run leaves the pins, warns, and still upgrades', async () => {
+      await setup();
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { exitCode, err } = await run({ to: '0.0.4' });
+      expect(exitCode).toBe(0);
+      expect(err).toContain(WARNING);
+      expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+      expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.3'));
+      expect(await readFile(composePath(), 'utf8')).toContain(`${IMG}:0.0.4`);
+    });
+
+    it('leaves out pins already at the target from the old list', async () => {
+      await setup({ mcp: mcpAt('0.0.4') });
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { err } = await run({ to: '0.0.4' });
+      expect(err).toContain('CLI pin left at 0.0.3.');
+    });
+
+    it('leaves out a target pin sharing a file with a stale one', async () => {
+      await setup({
+        pkg: pkgAt('0.0.3').replace(
+          '"upgrade"',
+          '"doctor": "pnpm dlx @boject/cli@0.0.4 doctor",\n    "upgrade"'
+        ),
+      });
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { err } = await run({ to: '0.0.4' });
+      expect(err).toContain('CLI pin left at 0.0.3.');
+    });
+
+    it('dry run carries the warning instead of the diff', async () => {
+      await setup();
+      const { message } = await run({ to: '0.0.4', dryRun: true });
+      expect(message).toContain(WARNING);
+      expect(message).not.toContain('--- package.json (dry run)');
+    });
+  });
+
+  it('--to dev: no npm call, no change, says why', async () => {
+    await setup();
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: 'dev' });
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+    expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.3'));
+    expect(out).toContain(
+      'CLI pin left unchanged: dev is not a release version.'
+    );
+  });
+
+  it('--to dev --dry-run carries the same line', async () => {
+    await setup();
+    const dry = await run({ to: 'dev', dryRun: true });
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(dry.message).toContain(
+      'CLI pin left unchanged: dev is not a release version.'
+    );
+  });
+
+  it('non-official image: silent, no npm call, no change', async () => {
+    await setup({ image: 'registry.example.com/acme/site:1.3.0' });
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out, err } = await run({ to: '1.4.0' });
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+    // The drift pre-flight may now print its own cli-script / cli-pin-version
+    // advice (or skip lines); assert only on upgrade's own pin messages.
+    expect(out).not.toContain('CLI pinned to');
+    expect(out).not.toContain('CLI pin left');
+    expect(err).not.toContain('pin');
+  });
+
+  it('"Already on" warns about a stale pin and writes nothing', async () => {
+    await setup({ pkg: pkgAt('0.0.2') });
+    const { err, message } = await run({ to: '0.0.3' });
+    expect(message).toBe('Already on 0.0.3');
+    expect(err).toContain(
+      'Warning: package.json pins @boject/cli@0.0.2, but docker-compose.yml is 0.0.3.'
+    );
+    expect(err).toContain('Set it to: @boject/cli@0.0.3');
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.2'));
+  });
+
+  it('official :latest compose, Already on: no pin warning, nothing written', async () => {
+    await setup({ image: `${IMG}:latest` });
+    const { err, message } = await run({ to: 'latest' });
+    expect(message).toBe('Already on latest');
+    expect(err).not.toContain('pins @boject/cli@');
+    expect(err).not.toContain('Set it to: @boject/cli@');
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(cliPinModule.writePinFile).not.toHaveBeenCalled();
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+    expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.3'));
+  });
+
+  describe('non-official compose image', () => {
+    const OTHER = 'registry.example.com/acme/site:1.3.0';
+
+    it('"Already on" prints no pin warning or Set it to', async () => {
+      await setup({ image: OTHER, pkg: pkgAt('0.0.2') });
+      const { err, message } = await run({ to: '1.3.0' });
+      expect(message).toBe('Already on 1.3.0');
+      expect(err).not.toContain('pins @boject/cli@');
+      expect(err).not.toContain('Set it to: @boject/cli@');
+    });
+
+    it('--check prints no pin warning or Set it to', async () => {
+      await setup({ image: OTHER, pkg: pkgAt('0.0.2') });
+      const { err } = await run({ check: true, to: '1.4.0' });
+      expect(err).not.toContain('pins @boject/cli@');
+      expect(err).not.toContain('Set it to: @boject/cli@');
+      expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    });
+  });
+
+  it('--to v0.0.4: no npm call, no change, says why', async () => {
+    await setup();
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: 'v0.0.4' });
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(cliPinModule.writePinFile).not.toHaveBeenCalled();
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+    expect(out).toContain(
+      'CLI pin left unchanged: v0.0.4 is not a release version.'
+    );
+  });
+
+  it('--check warns about a stale pin without "Set it to"', async () => {
+    await setup({ pkg: pkgAt('0.0.2') });
+    const { err, exitCode } = await run({ check: true, to: '0.0.4' });
+    expect(exitCode).toBe(1);
+    expect(err).toContain(
+      'Warning: package.json pins @boject/cli@0.0.2, but docker-compose.yml is 0.0.3.'
+    );
+    expect(err).not.toContain('Set it to: @boject/cli');
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+  });
+
+  it('pins already at the target: no npm call, no rewrite, no message', async () => {
+    await setup({ pkg: pkgAt('0.0.4'), mcp: mcpAt('0.0.4') });
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out, err } = await run({ to: '0.0.4' });
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(cliPinModule.writePinFile).not.toHaveBeenCalled();
+    // The drift pre-flight may now print its own cli-script / cli-pin-version
+    // advice (or skip lines); assert only on upgrade's own pin messages.
+    expect(out).not.toContain('CLI pinned to');
+    expect(out).not.toContain('CLI pin left');
+    expect(err).not.toContain('pin');
+  });
+
+  it('invalid package.json warns once; .mcp.json and compose still update', async () => {
+    await setup({ pkg: '{ nope' });
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { exitCode, err, out } = await run({ to: '0.0.4' });
+    expect(exitCode).toBe(0);
+    expect(err.split('Warning: could not read package.json (')).toHaveLength(2);
+    expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.4'));
+    expect(await readFile(pkgPath(), 'utf8')).toBe('{ nope');
+    expect(await readFile(composePath(), 'utf8')).toContain(`${IMG}:0.0.4`);
+    expect(out).toContain('in .mcp.json;');
+  });
+
+  it('a failed package.json write warns and the success line omits it', async () => {
+    await setup();
+    vi.mocked(cliPinModule.writePinFile).mockImplementationOnce(async () => {
+      throw new Error('EACCES');
+    });
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { exitCode, err, out } = await run({ to: '0.0.4' });
+    expect(exitCode).toBe(0);
+    expect(err).toContain(
+      'Warning: could not update package.json (EACCES); set @boject/cli@0.0.4 by hand.'
+    );
+    expect(out).toContain('in .mcp.json;');
+    expect(out).not.toContain('in package.json');
+    expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.4'));
+  });
+
+  it('blocked pre-flight: nothing written, no npm call', async () => {
+    await setup({
+      image: `${IMG}:0.0.1-rc.1`,
+      pkg: pkgAt('0.0.1-rc.1'),
+      mcp: mcpAt('0.0.1-rc.1'),
+    });
+    await writeFile(
+      join(workDir, '.env'),
+      'DATABASE_URL=postgres://u:p@localhost/db\n'
+    );
+    const { exitCode } = await run({ to: '0.0.3' });
+    expect(exitCode).toBe(1);
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(cliPinModule.writePinFile).not.toHaveBeenCalled();
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.1-rc.1'));
   });
 });

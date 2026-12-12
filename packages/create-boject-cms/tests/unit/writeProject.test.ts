@@ -12,6 +12,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { scaffoldCliVersion } from '../../src/cliPin.js';
+import { IMAGE_TAG } from '../../src/version.js';
+import { detectPackageManager } from '../../src/packageManager.js';
 import { writeProject } from '../../src/writeProject.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +35,7 @@ const baseArgs = {
   startersSourceDir: FIXTURES,
   hostPort: 4000,
   aiAssist: false,
+  packageManager: detectPackageManager('pnpm/10.18.0 npm/? node/v24.11.0'),
 };
 
 describe('writeProject', () => {
@@ -249,6 +253,45 @@ describe('writeProject', () => {
     expect(mcp.mcpServers.boject.args).toContain('mcp');
     const readme = await readFile(join(target, 'README.md'), 'utf8');
     expect(readme).toContain('/mcp__boject__model_content');
+  });
+
+  it('pins the CLI to an official image tag in package.json and .mcp.json', async () => {
+    const target = join(workDir, 'pinned');
+    await writeProject({
+      ...baseArgs,
+      imageTag: 'ghcr.io/bojectify/boject-cms:0.0.2',
+      aiAssist: true,
+      targetDir: target,
+      starter: 'none',
+      force: false,
+    });
+    const pkg = JSON.parse(
+      await readFile(join(target, 'package.json'), 'utf8')
+    );
+    expect(pkg.scripts.boject).toBe('pnpm dlx @boject/cli@0.0.2');
+    const mcp = JSON.parse(await readFile(join(target, '.mcp.json'), 'utf8'));
+    expect(mcp.mcpServers.boject.args).toEqual([
+      '-y',
+      '@boject/cli@0.0.2',
+      'mcp',
+    ]);
+  });
+
+  it('pins the default tag for a non-official image', async () => {
+    const target = join(workDir, 'custom');
+    await writeProject({
+      ...baseArgs,
+      imageTag: 'localhost:5555/boject/cms:dev',
+      targetDir: target,
+      starter: 'none',
+      force: false,
+    });
+    const pkg = JSON.parse(
+      await readFile(join(target, 'package.json'), 'utf8')
+    );
+    expect(pkg.scripts.boject).toBe(
+      `pnpm dlx @boject/cli@${scaffoldCliVersion(IMAGE_TAG)}`
+    );
   });
 
   it('omits .mcp.json when aiAssist is false', async () => {

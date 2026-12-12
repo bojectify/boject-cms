@@ -13,6 +13,8 @@ import {
   renderReadme,
   type StarterChoice,
 } from './render.js';
+import { scaffoldCliVersion } from './cliPin.js';
+import type { PackageManagerInfo } from './packageManager.js';
 import { sanitiseProjectName } from './projectName.js';
 import {
   generateAdminPassword,
@@ -29,6 +31,7 @@ export interface WriteProjectParams {
   startersSourceDir: string;
   hostPort: number;
   aiAssist: boolean;
+  packageManager: PackageManagerInfo;
   /** Generate a CLI API key into .env.local (#510). Defaults to false. */
   cliApiKey?: boolean;
 }
@@ -47,6 +50,7 @@ export async function writeProject({
   startersSourceDir,
   hostPort,
   aiAssist,
+  packageManager,
   cliApiKey = false,
 }: WriteProjectParams): Promise<WriteProjectResult> {
   await mkdir(targetDir, { recursive: true });
@@ -62,6 +66,7 @@ export async function writeProject({
   const meiliMasterKey = generateMeiliMasterKey();
   const adminEmail = 'admin@local';
   const projectName = sanitiseProjectName(basename(targetDir));
+  const cliVersion = scaffoldCliVersion(imageTag);
   const cliKey = cliApiKey ? generateCliApiKey() : null;
 
   await writeFile(
@@ -105,7 +110,7 @@ export async function writeProject({
   }
   await writeFile(
     join(targetDir, 'package.json'),
-    renderPackageJson({ name: projectName })
+    renderPackageJson({ name: projectName, packageManager, cliVersion })
   );
   await writeFile(join(targetDir, '.gitignore'), GITIGNORE);
   await writeFile(
@@ -116,10 +121,14 @@ export async function writeProject({
       hostPort,
       aiAssist,
       cliApiKey: cliKey !== null,
+      packageManager,
     })
   );
   if (aiAssist) {
-    await writeFile(join(targetDir, '.mcp.json'), renderMcpConfig());
+    await writeFile(
+      join(targetDir, '.mcp.json'),
+      renderMcpConfig({ cliVersion })
+    );
   }
 
   if (starter !== 'none') {

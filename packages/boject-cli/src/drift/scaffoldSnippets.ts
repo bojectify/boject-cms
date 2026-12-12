@@ -4,6 +4,7 @@
  * packages/create-boject-cms/src/templates/dockerCompose.ts; the
  * scaffoldSnippets test asserts they stay in step.
  */
+import type { PackageManagerInfo } from '../packageManager.js';
 
 export const MEILISEARCH_SERVICE_BLOCK = `  meilisearch:
     image: getmeili/meilisearch:v1.45.2
@@ -65,3 +66,14 @@ ENV BOJECT_SCHEMA_DIR=/app/content-types
 }
 
 export const DOCKERIGNORE_SNIPPET = '*\n!content-types/\n';
+
+/**
+ * The `boject` script line the scaffolder writes into package.json
+ * (src/templates/packageJson.ts), without a trailing comma.
+ */
+export function renderCliScriptLine(
+  pm: PackageManagerInfo,
+  version: string
+): string {
+  return `"boject": "${pm.dlx(`@boject/cli@${version}`)}"`;
+}

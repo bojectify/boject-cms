@@ -1,5 +1,6 @@
 import type { StarterChoice } from './envFile.js';
 import { FIRST_API_KEY_COMMAND } from './apiKey.js';
+import type { PackageManagerInfo } from '../packageManager.js';
 
 export interface ReadmeParams {
   starter: StarterChoice;
@@ -8,6 +9,8 @@ export interface ReadmeParams {
   aiAssist: boolean;
   /** A CLI key was generated into .env.local (#510). */
   cliApiKey?: boolean;
+  /** The package manager that ran the scaffolder; commands use its syntax. */
+  packageManager: PackageManagerInfo;
 }
 
 export function renderReadme({
@@ -16,7 +19,16 @@ export function renderReadme({
   hostPort,
   aiAssist,
   cliApiKey = false,
+  packageManager,
 }: ReadmeParams): string {
+  const boject = (args: string) => packageManager.runWithArgs('boject', args);
+  const releaseAgeNote =
+    packageManager.name === 'pnpm'
+      ? `\n\nIf \`pnpm boject\` reports no matching version right after an upgrade, pnpm's minimum release age is holding the new CLI back. It resolves within a day, or run the command through \`npx @boject/cli@<version>\` meanwhile.`
+      : '';
+  const cliPinNote = `Run the CLI through the \`boject\` script in \`package.json\`. It pins the CLI version, so everyone on the project runs the same CLI, and \`${packageManager.run('upgrade')}\` moves that pin along with the image.
+
+`;
   const starterLine =
     starter === 'none'
       ? ''
@@ -46,14 +58,14 @@ Claude interviews you about your content, validates the result, and writes it to
   const apiKeySection = cliApiKey
     ? `## Your CLI API key
 
-The [\`boject\` CLI](https://www.npmjs.com/package/@boject/cli) authenticates
+${cliPinNote}The [\`boject\` CLI](https://www.npmjs.com/package/@boject/cli) authenticates
 with an API key. This project already has one: the raw key is in \`.env.local\`
 (gitignored, never passed to the CMS container), and the CMS creates it on first
 boot from the prefix and hash in \`.env\` (\`BOJECT_BOOTSTRAP_API_KEY\`). Once the
 stack is running the CLI just works:
 
 \`\`\`bash
-npx @boject/cli@latest schema pull
+${boject('schema pull')}
 \`\`\`
 
 Its scopes cover \`boject schema\`, \`boject entries\` and \`boject apikey\`.
@@ -75,8 +87,8 @@ To rotate it (for example after a suspected leak):
 3. Remove \`BOJECT_BOOTSTRAP_API_KEY\` and \`BOJECT_BOOTSTRAP_API_KEY_SCOPES\`
    from \`.env\` — otherwise a later \`docker compose down -v\` would recreate the
    old key on the next boot.
-4. Revoke the old one: \`boject apikey revoke <prefix>\` (via
-   \`npx @boject/cli@latest\`; the prefix is the first 11 characters of the key).
+4. Revoke the old one: \`${boject('apikey revoke <prefix>')}\` (the prefix is the
+   first 11 characters of the key).
 
 Remove both variables outside local development too.
 
@@ -89,7 +101,7 @@ ${FIRST_API_KEY_COMMAND}
 `
     : `## Create your first API key
 
-The [\`boject\` CLI](https://www.npmjs.com/package/@boject/cli) authenticates
+${cliPinNote}The [\`boject\` CLI](https://www.npmjs.com/package/@boject/cli) authenticates
 with an API key. A new project has none, so create one once the CMS is running:
 
 \`\`\`bash
@@ -100,7 +112,7 @@ The raw key is printed once — copy it straight away. Save it in \`.env.local\`
 
 \`\`\`bash
 echo 'BOJECT_API_KEY=<key>' >> .env.local
-npx @boject/cli@latest schema pull
+${boject('schema pull')}
 \`\`\`
 
 The CLI loads \`.env.local\` (and then \`.env\`) from the project root
@@ -110,7 +122,7 @@ your shell takes precedence; set \`BOJECT_NO_DOTENV=1\` to stop the CLI reading
 these files.
 
 That key's scopes cover every CLI command group (run each as
-\`npx @boject/cli@latest <command>\`):
+\`${boject('<command>')}\`):
 
 | Command | Scope |
 | --- | --- |
@@ -158,7 +170,7 @@ The page loads without a key, but every query needs an API key with the
 \`content:read\` scope. Create one:
 
 \`\`\`bash
-npx @boject/cli@latest apikey create --name graphiql --scopes content:read
+${boject('apikey create --name graphiql')} --scopes content:read
 \`\`\`
 
 Then replace the placeholder in GraphiQL's **Headers** tab with the printed key:
@@ -208,7 +220,7 @@ Set up the deployment:
 - **Health check:** point your host's health check at \`/api/health\`.
 - **Lock the schema:** set \`BOJECT_SCHEMA_READONLY=true\` on deployed environments, so the schema only changes through your committed file.
 - **Blocked schema changes:** a destructive schema change that isn't allowed makes the container exit at boot. A host with health-checked rollouts then keeps the previous deployment running.
-- **Upgrades:** \`boject upgrade\` keeps the \`FROM\` tag in the \`Dockerfile\` in step with \`docker-compose.yml\`, so commit both files together.
+- **Upgrades:** \`boject upgrade\` keeps the \`FROM\` tag in the \`Dockerfile\` in step with \`docker-compose.yml\`, so commit \`docker-compose.yml\` and \`Dockerfile\` together with \`package.json\` and \`.mcp.json\`, which carry the CLI pin.
 
 ${aiSection}## Stop the CMS
 
@@ -219,13 +231,13 @@ docker compose down
 ## Upgrade the CMS image
 
 \`\`\`bash
-pnpm upgrade
+${packageManager.run('upgrade')}
 \`\`\`
 
-This runs \`npx @boject/cli@latest upgrade\` to rewrite the pinned image tag in \`docker-compose.yml\` and restart the container. It first checks whether the new version needs infrastructure your project doesn't have yet, and prints what to add. Re-check any time with:
+This runs \`${packageManager.dlx('@boject/cli@latest')} upgrade\` to rewrite the pinned image tag in \`docker-compose.yml\` and restart the container. It first checks whether the new version needs infrastructure your project doesn't have yet, and prints what to add. Re-check any time with:
 
 \`\`\`bash
-npx @boject/cli@latest doctor
-\`\`\`
+${boject('doctor')}
+\`\`\`${releaseAgeNote}
 `;
 }

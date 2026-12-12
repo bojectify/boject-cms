@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { detectPackageManager } from './packageManager.js';
 import { resolveHostPort } from './hostPort.js';
 import { renderNextSteps } from './nextSteps.js';
 import {
@@ -80,6 +81,9 @@ async function main(): Promise<void> {
   });
   const aiAssist = await resolveAiAssist({ flag: ai, isTTY });
   const cliApiKey = await resolveCliApiKey({ flag: apiKey, isTTY });
+  const packageManager = detectPackageManager(
+    process.env.npm_config_user_agent
+  );
 
   const { adminEmail, adminPassword, cliApiKeyCreated } = await writeProject({
     targetDir,
@@ -89,6 +93,7 @@ async function main(): Promise<void> {
     startersSourceDir,
     hostPort,
     aiAssist,
+    packageManager,
     cliApiKey,
   });
 
@@ -100,6 +105,7 @@ async function main(): Promise<void> {
       adminPassword,
       aiAssist,
       cliApiKeyCreated,
+      packageManager,
     })
   );
 }

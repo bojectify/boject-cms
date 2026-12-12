@@ -3,7 +3,9 @@ import {
   DOCKERIGNORE,
   renderDockerfile,
 } from '../../../../create-boject-cms/src/templates/dockerfile.js';
+import { renderPackageJson } from '../../../../create-boject-cms/src/templates/packageJson.js';
 import { renderDockerCompose } from '../../../../create-boject-cms/src/templates/dockerCompose.js';
+import { detectPackageManager } from '../../../src/packageManager.js';
 import {
   CMS_DEPENDS_ON_LINES,
   MEILI_VOLUME_LINE,
@@ -11,6 +13,7 @@ import {
   MEILISEARCH_SERVICE_BLOCK,
   REDIS_SERVICE_BLOCK,
   releaseNotesUrl,
+  renderCliScriptLine,
   renderDockerfileSnippet,
   searchCacheEnvLines,
 } from '../../../src/drift/scaffoldSnippets.js';
@@ -46,5 +49,15 @@ describe('scaffold snippets', () => {
       renderDockerfile({ imageTag: ref })
     );
     expect(DOCKERIGNORE_SNIPPET).toBe(DOCKERIGNORE);
+  });
+
+  it('renderCliScriptLine matches the scaffolded package.json', () => {
+    const pnpm = detectPackageManager('pnpm/9.0.0');
+    const out = renderPackageJson({
+      name: 'x',
+      packageManager: pnpm,
+      cliVersion: '0.0.4',
+    });
+    expect(out).toContain(renderCliScriptLine(pnpm, '0.0.4'));
   });
 });

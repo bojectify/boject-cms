@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { IMAGE_TAG } from '../../src/version.js';
+
+const DEFAULT_CLI_VERSION = IMAGE_TAG.slice(IMAGE_TAG.lastIndexOf(':') + 1);
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(HERE, '..', '..');
@@ -217,13 +220,39 @@ describe('create-boject-cms E2E', () => {
     const mcp = JSON.parse(await readFile(join(target, '.mcp.json'), 'utf8'));
     expect(mcp.mcpServers.boject).toEqual({
       command: 'npx',
-      args: ['-y', '@boject/cli', 'mcp'],
+      args: ['-y', `@boject/cli@${DEFAULT_CLI_VERSION}`, 'mcp'],
     });
 
     const readme = await readFile(join(target, 'README.md'), 'utf8');
     expect(readme).toContain('## AI-assisted content modelling');
 
     expect(stdout).toContain('/mcp__boject__model_content');
+  });
+
+  it('pins the boject script with pnpm dlx under a pnpm user agent (#555)', async () => {
+    const target = join(workDir, 'pnpm-site');
+    await runCli([target, '--starter', 'none'], {
+      env: {
+        npm_config_user_agent: 'pnpm/10.18.0 npm/? node/v24.11.0 darwin arm64',
+      },
+    });
+    const pkg = JSON.parse(
+      await readFile(join(target, 'package.json'), 'utf8')
+    );
+    expect(pkg.scripts.boject).toBe(
+      `pnpm dlx @boject/cli@${DEFAULT_CLI_VERSION}`
+    );
+  });
+
+  it('pins the boject script with npx under an empty user agent (#555)', async () => {
+    const target = join(workDir, 'npm-site');
+    await runCli([target, '--starter', 'none'], {
+      env: { npm_config_user_agent: '' },
+    });
+    const pkg = JSON.parse(
+      await readFile(join(target, 'package.json'), 'utf8')
+    );
+    expect(pkg.scripts.boject).toBe(`npx @boject/cli@${DEFAULT_CLI_VERSION}`);
   });
 
   it('omits AI wiring without --ai', async () => {

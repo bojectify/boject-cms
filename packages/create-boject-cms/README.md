@@ -50,7 +50,7 @@ my-site/
 ├── content-types/
 │   └── schema.boject.json     # the chosen starter's bundle (edit + commit)
 ├── docker-compose.yml         # cms + db services, image pinned to a specific tag
-├── package.json               # one upgrade script
+├── package.json               # start/stop/logs, plus boject + upgrade scripts
 └── starters/
     └── <starter>.boject.json  # the starter bundle (mounted into the container)
 ```
@@ -101,12 +101,23 @@ Once the container is healthy, log in at http://localhost:4000/login. The admin 
 The [`boject` CLI](https://www.npmjs.com/package/@boject/cli) authenticates with an API key. By default the scaffolder generates one (`--no-api-key` to skip; the interactive wizard asks, default yes):
 
 - The **raw key** goes to `.env.local` as `BOJECT_API_KEY` (mode `0600`, gitignored, never passed to the CMS container). The CLI loads it automatically.
-- `.env` gets only `BOJECT_BOOTSTRAP_API_KEY` (the key's prefix + SHA-256 hash, no secret) and `BOJECT_BOOTSTRAP_API_KEY_SCOPES`. On first boot the CMS creates the key from them, so after `docker compose up -d` the CLI just works: `npx @boject/cli@latest schema pull`.
+- `.env` gets only `BOJECT_BOOTSTRAP_API_KEY` (the key's prefix + SHA-256 hash, no secret) and `BOJECT_BOOTSTRAP_API_KEY_SCOPES`. On first boot the CMS creates the key from them, so after `docker compose up -d` the CLI just works: `pnpm boject schema pull`.
 - Restarts don't duplicate it, a revoked bootstrap key stays revoked, and after `docker compose down -v` it's recreated so `.env.local` keeps working.
 - Scopes apply only when the key is first created: editing `BOJECT_BOOTSTRAP_API_KEY_SCOPES` later has no effect (the CMS logs a warning).
-- To rotate (e.g. after a suspected leak): (1) mint the replacement with the `docker compose exec … create` command below — `boject apikey create` can't mint keys with `apikey:write`; (2) put it in `.env.local`; (3) remove `BOJECT_BOOTSTRAP_API_KEY` **and** `BOJECT_BOOTSTRAP_API_KEY_SCOPES` from `.env` (otherwise a later `docker compose down -v` recreates the old key); (4) `boject apikey revoke <old prefix>`. Remove both variables outside local development too.
+- To rotate (e.g. after a suspected leak): (1) mint the replacement with the `docker compose exec … create` command below — `boject apikey create` can't mint keys with `apikey:write`; (2) put it in `.env.local`; (3) remove `BOJECT_BOOTSTRAP_API_KEY` **and** `BOJECT_BOOTSTRAP_API_KEY_SCOPES` from `.env` (otherwise a later `docker compose down -v` recreates the old key); (4) `pnpm boject apikey revoke <old prefix>`. Remove both variables outside local development too.
 
-The CLI loads `.env.local` and then `.env` from the project root, reading only the variables the CLI uses (`BOJECT_API_KEY`, `BOJECT_CMS_URL` and the `PERF_*` perf settings), so there's nothing to export. A variable already set in your shell wins, `--api-key` (on `perf`) wins over everything, and `BOJECT_NO_DOTENV=1` turns file loading off. The scaffolded project has no local `@boject/cli` dependency, so run it with `npx @boject/cli@latest <command>`.
+The CLI loads `.env.local` and then `.env` from the project root, reading only the variables the CLI uses (`BOJECT_API_KEY`, `BOJECT_CMS_URL` and the `PERF_*` perf settings), so there's nothing to export. A variable already set in your shell wins, `--api-key` (on `perf`) wins over everything, and `BOJECT_NO_DOTENV=1` turns file loading off. The scaffolded `package.json` pins the CLI version in its `boject` script, so run day-to-day commands through the script (`pnpm boject <command>`). Upgrade with `pnpm run upgrade`, which moves the pin along with the image.
+
+The scaffolder detects the package manager that ran it (from `npm_config_user_agent`) and writes the scripts and README commands in its syntax. Anything unrecognised, and yarn 2+, falls back to npm.
+
+| Package manager    | `boject <command>`            | upgrade            |
+| ------------------ | ----------------------------- | ------------------ |
+| pnpm               | `pnpm boject <command>`       | `pnpm run upgrade` |
+| npm (and fallback) | `npm run boject -- <command>` | `npm run upgrade`  |
+| yarn 1             | `yarn boject <command>`       | `yarn run upgrade` |
+| bun                | `bun run boject <command>`    | `bun run upgrade`  |
+
+The examples below use pnpm.
 
 ### More keys, or `--no-api-key`
 
@@ -130,7 +141,7 @@ After scaffold, your content types live in `content-types/schema.boject.json`. T
 # 1. Edit content types in the CMS UI in development.
 
 # 2. Pull the live schema into your project.
-npx @boject/cli@latest schema pull
+pnpm boject schema pull
 
 # 3. Review the diff and commit.
 git diff content-types/schema.boject.json
@@ -146,23 +157,27 @@ Destructive changes (removing types or fields) are blocked by default — set `B
 
 ## Upgrading the CMS image
 
-After scaffolding, the project's `package.json` exposes a single script:
+After scaffolding, the project's `package.json` exposes an `upgrade` script:
 
 ```bash
-pnpm upgrade
+pnpm run upgrade
 ```
 
-This runs `boject upgrade`, which finds the latest semver tag in the registry, rewrites `docker-compose.yml`, pulls the new image, restarts, and waits for the health endpoint.
+Note the `run`: `pnpm upgrade` and `npm upgrade` are the package managers' own commands (they update dependencies), not this script.
+
+This runs `boject upgrade` (through `pnpm dlx @boject/cli@latest`, so the new CLI does the upgrade), which finds the latest semver tag in the registry, rewrites `docker-compose.yml`, pulls the new image, restarts, and waits for the health endpoint.
 
 ```bash
-npx @boject/cli@latest upgrade --check       # exit 1 if upgrade available
-npx @boject/cli@latest upgrade --to 1.4.2    # specific version
+pnpm run upgrade --check       # exit 1 if upgrade available
+pnpm run upgrade --to 1.4.2    # specific version
 ```
+
+pnpm forwards the arguments. npm needs a `--` separator: `npm run upgrade -- --to 1.4.2`.
 
 `upgrade` also checks whether the new version needs infrastructure your project doesn't have yet, and prints what to add. To re-check at any time:
 
 ```bash
-npx @boject/cli@latest doctor
+pnpm boject doctor
 ```
 
 ## See also
