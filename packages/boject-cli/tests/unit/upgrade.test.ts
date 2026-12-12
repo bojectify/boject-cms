@@ -173,6 +173,9 @@ describe('runUpgrade', () => {
         cwd: workDir,
         runner,
         flags: { to: '1.1.0', ...flags },
+        // Matches the target, so the CLI version warning (#522) stays out of
+        // these stderr assertions.
+        cliVersion: '1.1.0',
         stdout: () => {},
         stderr,
       });
@@ -296,6 +299,28 @@ describe('runUpgrade', () => {
       expect(runner.run).not.toHaveBeenCalled();
     });
 
+    it('still shows the CLI version warning when the pre-flight blocks (#522)', async () => {
+      await setup('0.0.1-rc.1');
+      const stderr = vi.fn();
+      const { exitCode, message } = await runUpgrade({
+        cwd: workDir,
+        runner,
+        flags: { to: '0.0.3' },
+        cliVersion: '0.0.1',
+        shellEnv: {},
+        isGitIgnored: async () => true,
+        stdout: () => {},
+        stderr,
+      });
+      expect(exitCode).toBe(1);
+      expect(message).toContain('not applied');
+      expect(stderr).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^Warning: this CLI is 0\.0\.1 but the target CMS version is 0\.0\.3\./
+        )
+      );
+    });
+
     it('--force proceeds past a blocking finding', async () => {
       await setup('0.0.1-rc.1');
       vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
@@ -368,6 +393,105 @@ describe('runUpgrade', () => {
       const { exitCode, lines } = await upgrade({ to: '0.0.3', check: true });
       expect(exitCode).toBe(1);
       expect(lines).toEqual([]);
+    });
+  });
+
+  describe('CLI version warning (#522)', () => {
+    const WARN = /^Warning: this CLI is .* but the target CMS version is /;
+
+    async function upgrade(
+      flags: Parameters<typeof runUpgrade>[0]['flags'],
+      cliVersion: string
+    ) {
+      const stdout = vi.fn();
+      const stderr = vi.fn();
+      const result = await runUpgrade({
+        cwd: workDir,
+        runner,
+        flags,
+        cliVersion,
+        stdout,
+        stderr,
+      });
+      const warnings = stderr.mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => WARN.test(line));
+      return { ...result, stdout, stderr, warnings };
+    }
+
+    it('warns on stderr before a real upgrade when the CLI is older', async () => {
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { exitCode, message, warnings } = await upgrade(
+        { to: '1.1.0' },
+        '1.0.0'
+      );
+      expect(exitCode).toBe(0);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('@boject/cli@1.1.0 ');
+      expect(message).not.toContain('Note:');
+    });
+
+    it('no warning when the CLI matches the target', async () => {
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { warnings } = await upgrade({ to: '1.1.0' }, '1.1.0');
+      expect(warnings).toEqual([]);
+    });
+
+    it('compares against --to, not the newest tag', async () => {
+      vi.mocked(listTags).mockResolvedValue(['1.0.0', '1.1.0', '2.0.0']);
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { warnings } = await upgrade({ to: '1.1.0' }, '1.1.0');
+      expect(warnings).toEqual([]);
+    });
+
+    it('--check: warning on stderr only, stdout and exit code unchanged', async () => {
+      const { exitCode, message, stdout, warnings } = await upgrade(
+        { check: true, to: '1.1.0' },
+        '0.0.1'
+      );
+      expect(exitCode).toBe(1);
+      expect(message).toBe('Update available: 1.0.0 → 1.1.0');
+      expect(warnings).toHaveLength(1);
+      expect(stdout).not.toHaveBeenCalledWith(expect.stringMatching(WARN));
+    });
+
+    it('--dry-run shows the warning', async () => {
+      const { warnings } = await upgrade(
+        { dryRun: true, to: '1.1.0' },
+        '0.0.1'
+      );
+      expect(warnings).toHaveLength(1);
+      const out = await readFile(join(workDir, 'docker-compose.yml'), 'utf8');
+      expect(out).toBe(FIXTURE);
+    });
+
+    it('"Already on" still warns when the CLI is older', async () => {
+      const { message, warnings } = await upgrade({ to: '1.0.0' }, '0.0.1');
+      expect(message).toContain('Already on 1.0.0');
+      expect(warnings).toHaveLength(1);
+    });
+
+    it('health-check failure repeats the mismatch and says the upgrade worked', async () => {
+      vi.mocked(pollHealth).mockRejectedValueOnce(new Error('timed out'));
+      const { exitCode, message } = await upgrade({ to: '1.1.0' }, '0.0.1');
+      expect(exitCode).toBe(1);
+      expect(message).toContain('Upgraded 1.0.0 → 1.1.0');
+      expect(message).toContain(
+        'Note: this CLI (0.0.1) is older than the CMS (1.1.0)'
+      );
+      expect(message).toContain('docker compose logs cms');
+    });
+
+    it('health-check failure with an up-to-date CLI has no note', async () => {
+      vi.mocked(pollHealth).mockRejectedValueOnce(new Error('timed out'));
+      const { message } = await upgrade({ to: '1.1.0' }, '1.1.0');
+      expect(message).not.toContain('Note:');
+    });
+
+    it('non-semver target never warns', async () => {
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { warnings } = await upgrade({ to: 'latest' }, '0.0.1');
+      expect(warnings).toEqual([]);
     });
   });
 

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import semver from 'semver';
+import { cliVersionNote, cliVersionWarning } from '../cliVersion.js';
 import { readComposeImage, writeComposeImage } from '../compose.js';
 import { loadProjectConfig } from '../config.js';
 import { pollHealth } from '../health.js';
@@ -9,6 +10,7 @@ import { renderDriftReport } from '../drift/render.js';
 import { runDriftChecks, toDriftVersion } from '../drift/runDriftChecks.js';
 import { DRIFT_SEVERITIES, type DriftFinding } from '../drift/types.js';
 import { listTags, parseImageRef, pickHighestSemver } from '../registry.js';
+import { CLI_VERSION } from '../version.js';
 
 export interface CommandRunner {
   run(
@@ -37,6 +39,8 @@ export interface UpgradeParams {
   /** Shell env captured before `.env` loading (drift checks read it). */
   shellEnv?: Readonly<Record<string, string | undefined>>;
   isGitIgnored?: (path: string, root: string) => Promise<boolean | null>;
+  /** The running CLI's version; defaults to CLI_VERSION (tests override). */
+  cliVersion?: string;
 }
 
 export interface UpgradeResult {
@@ -121,6 +125,12 @@ export async function runUpgrade(
     }
     targetTag = highest;
   }
+
+  // Before any early return, so --check, --dry-run and "Already on" all show
+  // it: a stale CLI is the usual cause of a confusing post-upgrade failure.
+  const cliVersion = params.cliVersion ?? CLI_VERSION;
+  const cliWarning = cliVersionWarning(cliVersion, targetTag);
+  if (cliWarning) params.stderr(cliWarning);
 
   if (currentTag === targetTag) {
     if (flags.check) {
@@ -218,11 +228,13 @@ export async function runUpgrade(
   } catch (err) {
     // The image swap itself succeeded — say so, rather than reading as a
     // failed upgrade (#503).
+    const note = cliVersionNote(cliVersion, targetTag);
     return {
       exitCode: 1,
       message: [
         `Upgraded ${currentTag} → ${targetTag} and restarted the stack, but the health check did not pass.`,
         err instanceof Error ? err.message : String(err),
+        ...(note ? [note] : []),
         `The CMS may still be starting, or be served on a different URL (set cms.url in .boject.config.json or pass --url).`,
         `Check: docker compose logs cms`,
       ].join('\n'),
