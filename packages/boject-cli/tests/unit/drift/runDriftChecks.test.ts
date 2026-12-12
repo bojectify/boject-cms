@@ -12,6 +12,7 @@ import type {
 } from '../../../src/drift/types.js';
 
 const makeCtx = (version: string | null): DriftContext => ({
+  imageRef: null,
   root: '/tmp/x',
   version,
   shellEnv: {},

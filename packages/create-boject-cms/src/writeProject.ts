@@ -1,10 +1,12 @@
 import { chmod, copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
+  DOCKERIGNORE,
   GITIGNORE,
   renderBojectConfig,
   renderContentTypesBundle,
   renderDockerCompose,
+  renderDockerfile,
   renderEnvFile,
   renderMcpConfig,
   renderPackageJson,
@@ -66,6 +68,11 @@ export async function writeProject({
     join(targetDir, 'docker-compose.yml'),
     renderDockerCompose({ imageTag, starter })
   );
+  await writeFile(
+    join(targetDir, 'Dockerfile'),
+    renderDockerfile({ imageTag })
+  );
+  await writeFile(join(targetDir, '.dockerignore'), DOCKERIGNORE);
   await writeFile(
     join(targetDir, '.env'),
     renderEnvFile({

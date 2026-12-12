@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,12 +14,23 @@ vi.mock('../../src/registry.js', async () => {
   };
 });
 
+vi.mock('../../src/dockerfile.js', async () => {
+  const actual = await vi.importActual<
+    typeof import('../../src/dockerfile.js')
+  >('../../src/dockerfile.js');
+  return {
+    ...actual,
+    writeDockerfile: vi.fn(actual.writeDockerfile),
+  };
+});
+
 vi.mock('../../src/health.js', () => ({
   pollHealth: vi.fn(),
 }));
 
 import { listTags } from '../../src/registry.js';
 import { pollHealth } from '../../src/health.js';
+import * as dockerfileModule from '../../src/dockerfile.js';
 
 const FIXTURE = `services:
   cms:
@@ -44,6 +55,12 @@ beforeEach(async () => {
   runner.run.mockClear();
   vi.mocked(listTags).mockReset();
   vi.mocked(pollHealth).mockReset();
+  const actualDockerfile = await vi.importActual<
+    typeof import('../../src/dockerfile.js')
+  >('../../src/dockerfile.js');
+  vi.mocked(dockerfileModule.writeDockerfile)
+    .mockReset()
+    .mockImplementation(actualDockerfile.writeDockerfile);
 });
 
 afterEach(async () => {
@@ -524,6 +541,247 @@ describe('runUpgrade', () => {
       expect(crossesInto('0.0.1-rc.2', '0.0.1-rc.1')).toBe(true);
       expect(crossesInto('0.0.1-rc.2', '0.0.1-rc.2')).toBe(false);
       expect(crossesInto('0.0.1-rc.2', '0.0.1')).toBe(false);
+    });
+  });
+});
+
+describe('Dockerfile FROM (#523)', () => {
+  const IMG = 'ghcr.io/bojectify/boject-cms';
+  const dockerfilePath = () => join(workDir, 'Dockerfile');
+  const composePath = () => join(workDir, 'docker-compose.yml');
+  const dockerfileAt = (from: string) =>
+    `# header\nFROM ${from}\nCOPY --chown=cms:cms content-types/ /app/content-types/\n`;
+
+  async function run(flags: Parameters<typeof runUpgrade>[0]['flags']) {
+    const out: string[] = [];
+    const err: string[] = [];
+    const result = await runUpgrade({
+      cwd: workDir,
+      runner,
+      flags,
+      cliVersion: flags?.to ?? '1.1.0',
+      shellEnv: {},
+      isGitIgnored: async () => true,
+      stdout: (l) => out.push(l),
+      stderr: (l) => err.push(l),
+    });
+    return { ...result, out: out.join('\n'), err: err.join('\n') };
+  }
+
+  it('real upgrade rewrites a matching FROM alongside compose', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:1.0.0`));
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { exitCode } = await run({ to: '1.1.0' });
+    expect(exitCode).toBe(0);
+    expect(await readFile(dockerfilePath(), 'utf8')).toBe(
+      dockerfileAt(`${IMG}:1.1.0`)
+    );
+    expect(await readFile(composePath(), 'utf8')).toContain(`${IMG}:1.1.0`);
+  });
+
+  it('customised FROM is left alone with a note', async () => {
+    const content = dockerfileAt('node:24');
+    await writeFile(dockerfilePath(), content);
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(await readFile(dockerfilePath(), 'utf8')).toBe(content);
+    expect(out).toContain(
+      `Dockerfile left unchanged: no FROM line uses ${IMG} with a plain tag.`
+    );
+  });
+
+  it('missing Dockerfile: nothing written, no note', async () => {
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out, err, exitCode } = await run({ to: '1.1.0' });
+    expect(exitCode).toBe(0);
+    await expect(readFile(dockerfilePath(), 'utf8')).rejects.toThrow();
+    expect(out).not.toContain('Dockerfile left unchanged');
+    expect(err).not.toContain('Dockerfile left unchanged');
+  });
+
+  it('pre-existing mismatch is fixed by the upgrade', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:0.9.0`));
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    await run({ to: '1.1.0' });
+    expect(await readFile(dockerfilePath(), 'utf8')).toBe(
+      dockerfileAt(`${IMG}:1.1.0`)
+    );
+  });
+
+  it('--dry-run shows the Dockerfile diff and writes nothing', async () => {
+    const content = dockerfileAt(`${IMG}:1.0.0`);
+    await writeFile(dockerfilePath(), content);
+    const { message } = await run({ to: '1.1.0', dryRun: true });
+    expect(message).toContain('--- Dockerfile (dry run)');
+    expect(message).toContain(`- FROM ${IMG}:1.0.0`);
+    expect(message).toContain(`+ FROM ${IMG}:1.1.0`);
+    expect(await readFile(dockerfilePath(), 'utf8')).toBe(content);
+    expect(await readFile(composePath(), 'utf8')).toBe(FIXTURE);
+  });
+
+  it('--check warns on a pre-existing mismatch, exit code unchanged', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:0.9.0`));
+    const { exitCode, message, err } = await run({
+      check: true,
+      to: '1.1.0',
+    });
+    expect(exitCode).toBe(1);
+    expect(message).toBe('Update available: 1.0.0 → 1.1.0');
+    expect(err).toContain(
+      'Warning: Dockerfile FROM is 0.9.0, but docker-compose.yml is 1.0.0.'
+    );
+  });
+
+  it('--check is silent when in step', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:1.0.0`));
+    const { err } = await run({ check: true, to: '1.1.0' });
+    expect(err).not.toContain('Dockerfile');
+  });
+
+  it('"Already on" with a mismatch warns and writes nothing', async () => {
+    const content = dockerfileAt(`${IMG}:0.9.0`);
+    await writeFile(dockerfilePath(), content);
+    const { err, message } = await run({ to: '1.0.0' });
+    expect(message).toBe('Already on 1.0.0');
+    expect(err).toContain(
+      'Warning: Dockerfile FROM is 0.9.0, but docker-compose.yml is 1.0.0.'
+    );
+    expect(err).toContain(`Set it to: FROM ${IMG}:1.0.0`);
+    expect(await readFile(dockerfilePath(), 'utf8')).toBe(content);
+  });
+
+  describe('blocked pre-flight', () => {
+    async function blockedSetup() {
+      await writeFile(
+        composePath(),
+        FIXTURE.replace('boject-cms:1.0.0', 'boject-cms:0.0.1-rc.1')
+      );
+      await writeFile(
+        join(workDir, '.env'),
+        'DATABASE_URL=postgres://u:p@localhost/db\n'
+      );
+      const content = dockerfileAt(`${IMG}:0.0.1-rc.1`);
+      await writeFile(dockerfilePath(), content);
+      return content;
+    }
+
+    it('leaves the Dockerfile untouched', async () => {
+      const content = await blockedSetup();
+      const { exitCode } = await run({ to: '0.0.3' });
+      expect(exitCode).toBe(1);
+      expect(await readFile(dockerfilePath(), 'utf8')).toBe(content);
+    });
+
+    it('--force rewrites the Dockerfile too', async () => {
+      await blockedSetup();
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { exitCode } = await run({ to: '0.0.3', force: true });
+      expect(exitCode).toBe(0);
+      expect(await readFile(dockerfilePath(), 'utf8')).toBe(
+        dockerfileAt(`${IMG}:0.0.3`)
+      );
+    });
+  });
+
+  it('Dockerfile write failure warns but the upgrade carries on', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:1.0.0`));
+    vi.mocked(dockerfileModule.writeDockerfile).mockRejectedValueOnce(
+      new Error('EACCES: permission denied')
+    );
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { exitCode, err } = await run({ to: '1.1.0' });
+    expect(exitCode).toBe(0);
+    expect(err).toContain(
+      `Warning: could not update Dockerfile (EACCES: permission denied); set its FROM to ${IMG}:1.1.0 by hand.`
+    );
+    expect(await readFile(composePath(), 'utf8')).toContain(`${IMG}:1.1.0`);
+  });
+
+  const UPDATED = (tag: string) =>
+    `Dockerfile FROM updated to ${IMG}:${tag}; commit it with docker-compose.yml.`;
+
+  it('prints a note when it rewrites an in-step Dockerfile', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:1.0.0`));
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).toContain(UPDATED('1.1.0'));
+  });
+
+  it('prints a note when it rewrites a mismatched Dockerfile', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:0.9.0`));
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).toContain(UPDATED('1.1.0'));
+  });
+
+  it('prints no update note when the write fails', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:1.0.0`));
+    vi.mocked(dockerfileModule.writeDockerfile).mockRejectedValueOnce(
+      new Error('EACCES')
+    );
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).not.toContain('Dockerfile FROM updated');
+  });
+
+  it('prints no update note without a Dockerfile', async () => {
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).not.toContain('Dockerfile FROM updated');
+  });
+
+  it('digest-pinned FROM is left byte-identical with the plain-tag note', async () => {
+    const content = dockerfileAt(`${IMG}@sha256:abc`);
+    await writeFile(dockerfilePath(), content);
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(await readFile(dockerfilePath(), 'utf8')).toBe(content);
+    expect(out).toContain(
+      `Dockerfile left unchanged: no FROM line uses ${IMG} with a plain tag.`
+    );
+  });
+
+  it('--dry-run with a customised Dockerfile includes the note', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt('node:24'));
+    const { message } = await run({ to: '1.1.0', dryRun: true });
+    expect(message).toContain(
+      `Dockerfile left unchanged: no FROM line uses ${IMG} with a plain tag.`
+    );
+  });
+
+  it('a customised Dockerfile does not print the updated line', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt('node:24'));
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).not.toContain('Dockerfile FROM updated to');
+  });
+
+  describe('unreadable Dockerfile', () => {
+    const WARNING =
+      /^Warning: could not read Dockerfile \(.+\); its FROM tag was not checked or updated\.$/m;
+
+    beforeEach(async () => {
+      await mkdir(dockerfilePath());
+    });
+
+    it('real upgrade still succeeds, rewrites compose and warns', async () => {
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { exitCode, err, out } = await run({ to: '1.1.0' });
+      expect(exitCode).toBe(0);
+      expect(await readFile(composePath(), 'utf8')).toContain(`${IMG}:1.1.0`);
+      expect(err).toMatch(WARNING);
+      expect(out).not.toContain('Dockerfile left unchanged');
+      expect(out).not.toContain('Dockerfile FROM updated');
+    });
+
+    it('--check warns and keeps its exit code and message', async () => {
+      const { exitCode, message, err } = await run({
+        check: true,
+        to: '1.1.0',
+      });
+      expect(exitCode).toBe(1);
+      expect(message).toBe('Update available: 1.0.0 → 1.1.0');
+      expect(err).toMatch(WARNING);
     });
   });
 });

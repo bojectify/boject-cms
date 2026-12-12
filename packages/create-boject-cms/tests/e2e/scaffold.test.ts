@@ -74,9 +74,11 @@ describe('create-boject-cms E2E', () => {
     expect(files.sort()).toEqual(
       [
         '.boject.config.json',
+        '.dockerignore',
         '.env',
         '.env.local', // generated CLI API key — the non-TTY default (#510)
         '.gitignore',
+        'Dockerfile',
         'README.md',
         'content-types',
         'docker-compose.yml',
@@ -199,6 +201,8 @@ describe('create-boject-cms E2E', () => {
     const compose = await readFile(join(target, 'docker-compose.yml'), 'utf8');
     expect(compose).toContain('image: localhost:5555/boject/cms:dev');
     expect(compose).not.toContain('ghcr.io/bojectify/boject-cms:latest');
+    const dockerfile = await readFile(join(target, 'Dockerfile'), 'utf8');
+    expect(dockerfile).toContain('FROM localhost:5555/boject/cms:dev');
 
     await rm(target, { recursive: true, force: true });
   }, 30_000);

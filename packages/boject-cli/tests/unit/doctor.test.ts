@@ -1,4 +1,5 @@
 import {
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -9,6 +10,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  DOCKERIGNORE,
+  renderDockerfile,
+} from '../../../create-boject-cms/src/templates/dockerfile.js';
 import { renderDockerCompose } from '../../../create-boject-cms/src/templates/dockerCompose.js';
 import { runDoctor } from '../../src/commands/doctor.js';
 
@@ -40,6 +45,11 @@ async function scaffold(
   await writeFile(join(cwd, 'docker-compose.yml'), compose(tag));
   await writeFile(join(cwd, '.env'), env);
   await writeFile(join(cwd, '.env.local'), local);
+  await writeFile(
+    join(cwd, 'Dockerfile'),
+    renderDockerfile({ imageTag: `ghcr.io/bojectify/boject-cms:${tag}` })
+  );
+  await writeFile(join(cwd, '.dockerignore'), DOCKERIGNORE);
 }
 
 describe('runDoctor', () => {
@@ -105,6 +115,19 @@ describe('runDoctor', () => {
     expect(
       parsed.findings.map((f: { checkId: string }) => f.checkId)
     ).toContain('search-and-cache-services');
+  });
+
+  it('--json with an unreadable Dockerfile still returns parseable JSON', async () => {
+    await scaffold('0.0.3');
+    await rm(join(cwd, 'Dockerfile'));
+    await mkdir(join(cwd, 'Dockerfile'));
+    const r = await runDoctor({
+      cwd,
+      shellEnv: {},
+      flags: { json: true },
+      isGitIgnored: ignored,
+    });
+    expect(JSON.parse(r.output).tag).toBe('0.0.3');
   });
 
   it('--json shape', async () => {

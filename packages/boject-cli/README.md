@@ -55,7 +55,7 @@ When the key is missing, the error lists where the CLI looked.
 
 ### `boject upgrade`
 
-Upgrade the CMS image tag in the current directory's `docker-compose.yml`, pull the new image, restart the container, and wait for the health endpoint.
+Upgrade the CMS image tag in the current directory's `docker-compose.yml` (and the `FROM` tag of a matching `Dockerfile`), pull the new image, restart the container, and wait for the health endpoint.
 
 The health check polls `<cms.url>/api/health`, using `cms.url` from `.boject.config.json` (or `--url`). Without a config file it uses `http://localhost:4000`. If the stack restarts but the check doesn't pass within 2 minutes, the command exits 1 and says the image was already swapped.
 
@@ -78,7 +78,9 @@ Before changing anything, `upgrade` runs the same drift checks as [`boject docto
 - **Warning** and **advice** findings are printed but never block.
 - `--check` and an already-up-to-date project skip the checks. With `--dry-run` the report is printed alongside the diff, and the command exits 1 (with a note saying why) when the real run would be blocked.
 
-The drift report goes to stdout. The checks only read your files; the image tag in `docker-compose.yml` is the only thing `upgrade` writes.
+`upgrade` also updates the `FROM` tag in a `Dockerfile` that builds from the same image as `docker-compose.yml`. A `Dockerfile` with no plain-tag `FROM` of that image (another image, a digest, or a `${VAR}` tag) is left unchanged, with a note. An unreadable `Dockerfile` is skipped with a warning. `--dry-run` shows the change, and `--check` warns when the two tags already differ.
+
+The drift report goes to stdout. The checks only read your files; the image tag in `docker-compose.yml` and a matching `Dockerfile` `FROM` tag are the only things `upgrade` writes.
 
 ### `boject doctor`
 
@@ -99,9 +101,12 @@ Re-run it any time, for example after an upgrade or in CI.
 | `search-and-cache-services` | required | `0.0.1-rc.2` | `MEILI_URL`, `MEILI_MASTER_KEY` or `REDIS_URL` isn't set in `.env` or the `cms` service. Prints the compose and `.env` snippets to add. |
 | `env-local-gitignored`      | advice   | `0.0.2`      | `.env.local` (which holds your CLI API key) isn't gitignored.                                                                           |
 | `cli-api-key`               | advice   | `0.0.3`      | No `BOJECT_API_KEY` in your shell, `.env.local` or `.env`. Prints the command to create one.                                            |
+| `deploy-dockerfile`         | advice   | any          | The project has no `Dockerfile` at all. Prints one that builds the deployable image from your pinned CMS image and `content-types/`.    |
+| `dockerignore-missing`      | warning  | any          | A `Dockerfile` exists but `.dockerignore` doesn't, so the build context sends everything.                                               |
+| `dockerfile-from-tag`       | warning  | any          | The `Dockerfile` `FROM` tag differs from the `docker-compose.yml` image tag.                                                            |
 | `stale-bootstrap-key`       | warning  | any          | `BOJECT_BOOTSTRAP_API_KEY` in `.env` points at a different key from the one your CLI uses. Prints key prefixes only.                    |
 
-Missing files are not drift. A check that has nothing to look at (no `.env`, not a git repository) is reported as skipped, and skipped checks never affect the exit code, so `doctor` is safe to run in CI on a project that doesn't keep its env files in the repo.
+Missing files are not drift by themselves, except for the deploy files in the table above: no `Dockerfile` is `deploy-dockerfile` advice, and a `Dockerfile` without a `.dockerignore` is a `dockerignore-missing` warning. Otherwise a check that has nothing to look at (no `.env`, not a git repository) is reported as skipped, and skipped checks never affect the exit code, so `doctor` is safe to run in CI on a project that doesn't keep its env files in the repo.
 
 **Exit codes:** `0` when there are no required or warning findings, `1` when there are, or when `docker-compose.yml` is missing. With `--strict`, advice findings also exit `1`. `--json` prints `{ version, tag, findings, skipped }`.
 

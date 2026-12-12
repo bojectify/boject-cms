@@ -11,6 +11,14 @@ set -euo pipefail
 #   - runs the extra-key command printed in the generated .env and checks the
 #     key authenticates GET /api/schema/export (#506)
 #   - restarts cms and checks there is still exactly one bootstrap key (#510)
+#   - builds the GENERATED Dockerfile (`docker build` on the scaffold) and asserts
+#     the schema is baked in: content-types/ is owned by cms, BOJECT_SCHEMA_DIR
+#     is /app/content-types and the baked schema matches the project's
+#   - probes the BUILD CONTEXT (build from stdin against the project dir, so the
+#     project's .dockerignore applies): .env, .env.local and sentinels
+#     .env.smoke / .env.local.smoke must be absent, content-types/ present. The
+#     deploy image can't show this (it only COPYs content-types/), so the probe
+#     fails if the .dockerignore stops excluding secrets (#523)
 #   - tears everything down on exit
 #
 # This is the gate the unit/e2e content-assertions can't provide: it proves the
@@ -34,6 +42,7 @@ cleanup() {
   if [[ -d "$SITE_DIR" ]]; then
     (cd "$SITE_DIR" && docker compose -p "$PROJECT_NAME" down -v >/dev/null 2>&1) || true
   fi
+  docker rmi -f "$PROJECT_NAME-deploy" "$PROJECT_NAME-probe" >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -54,6 +63,50 @@ node "$REPO_ROOT/packages/create-boject-cms/dist/index.js" \
   --starter web-base \
   --image "$IMAGE_TAG" \
   --port "$HOST_PORT"
+
+# Build-context probe (#523): the .dockerignore must keep secrets out of the
+# context. The scaffold already wrote .env (and maybe .env.local); the sentinels
+# add would-be secrets next to them. Building from stdin with the project dir as
+# context applies the project's .dockerignore; the RUN fails if anything leaks.
+echo "[scaffold-smoke] probing the docker build context for leaked secrets"
+echo "SMOKE_SENTINEL=1" > "$SITE_DIR/.env.smoke"
+echo "SMOKE_SENTINEL=1" > "$SITE_DIR/.env.local.smoke"
+if ! docker build -q -t "$PROJECT_NAME-probe" -f - "$SITE_DIR" >/dev/null 2>"$WORK_DIR/probe.err" <<PROBE
+FROM $IMAGE_TAG
+COPY . /tmp/ctx
+RUN ! test -e /tmp/ctx/.env && ! test -e /tmp/ctx/.env.local && ! test -e /tmp/ctx/.env.smoke && ! test -e /tmp/ctx/.env.local.smoke && test -f /tmp/ctx/content-types/schema.boject.json
+PROBE
+then
+  echo "[scaffold-smoke] FAIL: a secret reached the docker build context (or content-types/ is missing from it):"
+  cat "$WORK_DIR/probe.err"
+  exit 1
+fi
+
+# Build the generated Dockerfile and check what the deploy image carries.
+echo "[scaffold-smoke] docker build of the generated Dockerfile"
+docker build -q -t "$PROJECT_NAME-deploy" "$SITE_DIR" >/dev/null
+DEPLOY_CHECK=$(docker run --rm --entrypoint sh "$PROJECT_NAME-deploy" -c '
+  echo "owner=$(stat -c %U /app/content-types/schema.boject.json)"
+  echo "schemaDir=$BOJECT_SCHEMA_DIR"
+  true
+')
+if ! grep -qx 'owner=cms' <<<"$DEPLOY_CHECK"; then
+  echo "[scaffold-smoke] FAIL: baked schema is not owned by cms:"
+  echo "$DEPLOY_CHECK"
+  exit 1
+fi
+if ! grep -qx 'schemaDir=/app/content-types' <<<"$DEPLOY_CHECK"; then
+  echo "[scaffold-smoke] FAIL: BOJECT_SCHEMA_DIR is not /app/content-types:"
+  echo "$DEPLOY_CHECK"
+  exit 1
+fi
+docker run --rm --entrypoint cat "$PROJECT_NAME-deploy" \
+  /app/content-types/schema.boject.json > "$WORK_DIR/baked-schema.json"
+if ! cmp -s "$WORK_DIR/baked-schema.json" "$SITE_DIR/content-types/schema.boject.json"; then
+  echo "[scaffold-smoke] FAIL: baked schema differs from the project's content-types/schema.boject.json"
+  exit 1
+fi
+echo "[scaffold-smoke] Dockerfile build OK (schema baked, owned by cms; secrets kept out of the context)"
 
 echo "[scaffold-smoke] docker compose up -d (cms + db + meilisearch + redis)"
 (cd "$SITE_DIR" && docker compose -p "$PROJECT_NAME" up -d)

@@ -48,8 +48,10 @@ describe('writeProject', () => {
     expect(files.sort()).toEqual(
       [
         '.boject.config.json',
+        '.dockerignore',
         '.env',
         '.gitignore',
+        'Dockerfile',
         'README.md',
         'content-types',
         'docker-compose.yml',
@@ -114,6 +116,37 @@ describe('writeProject', () => {
 
     const compose = await readFile(join(target, 'docker-compose.yml'), 'utf8');
     expect(compose).toContain('image: localhost:5555/boject/cms:dev');
+  });
+
+  it('writes Dockerfile FROM the same image as docker-compose.yml', async () => {
+    const target = join(workDir, 'site');
+    const imageTag = 'localhost:5555/boject/cms:0.0.1-rc.2';
+    await writeProject({
+      ...baseArgs,
+      targetDir: target,
+      starter: 'web-base',
+      force: false,
+      imageTag,
+    });
+
+    const dockerfile = await readFile(join(target, 'Dockerfile'), 'utf8');
+    const compose = await readFile(join(target, 'docker-compose.yml'), 'utf8');
+    expect(dockerfile).toContain(`FROM ${imageTag}`);
+    expect(compose).toContain(`image: ${imageTag}`);
+  });
+
+  it('writes Dockerfile and .dockerignore when starter=none', async () => {
+    const target = join(workDir, 'site');
+    await writeProject({
+      ...baseArgs,
+      targetDir: target,
+      starter: 'none',
+      force: false,
+    });
+
+    const files = await readdir(target);
+    expect(files).toContain('Dockerfile');
+    expect(files).toContain('.dockerignore');
   });
 
   it('writes BOJECT_HOST_PORT into .env; compose reads it via interpolation', async () => {

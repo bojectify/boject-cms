@@ -247,3 +247,38 @@ describe('renderReadme GraphiQL section (#525)', () => {
     expect(section).toContain('contentEntryList(first: 5)');
   });
 });
+
+describe('renderReadme Deploying section (#523)', () => {
+  const md = renderReadme({
+    starter: 'web-base',
+    adminEmail: 'admin@local',
+    hostPort: 4123,
+    aiAssist: false,
+  });
+  const start = md.indexOf('## Deploying');
+
+  it('has a host-neutral Deploying section', () => {
+    expect(start).toBeGreaterThan(md.indexOf('## Content types'));
+    expect(start).toBeLessThan(md.indexOf('## Stop the CMS'));
+    const section = md.slice(start, md.indexOf('\n## ', start + 1));
+    for (const needle of [
+      'Dockerfile',
+      '.dockerignore',
+      '/app/storage',
+      '/api/health',
+      'BOJECT_SCHEMA_READONLY=true',
+      'BOJECT_INITIAL_STARTER',
+      'BOJECT_HOST_PORT',
+      'DATABASE_URL',
+      'MEILI_URL',
+      'MEILI_MASTER_KEY',
+      'REDIS_URL',
+      'boject upgrade',
+      'BOJECT_BOOTSTRAP_API_KEY',
+      'BOJECT_BOOTSTRAP_API_KEY_SCOPES',
+      'boject apikey create',
+    ]) {
+      expect(section).toContain(needle);
+    }
+  });
+});
