@@ -32,6 +32,7 @@ import {
   blockedDryRunBundle,
   articleWithFieldDefaults,
   articleRequiredBooleanNoDefault,
+  articleSelectDefaultNotInChoices,
   articleWithReservedField,
   lowercaseTypeBundle,
 } from './applySchema.integration.fixtures';
@@ -119,6 +120,19 @@ describe('applySchema', () => {
       ).rejects.toMatchObject({ code: 'BUNDLE_INVALID' });
 
       // Rejected before the transaction — nothing was created.
+      expect(await prisma.contentType.count()).toBe(0);
+    });
+
+    it('reports an invalid field default at an indexed path (#451)', async () => {
+      const err = await applySchema(
+        prisma,
+        articleSelectDefaultNotInChoices,
+        {}
+      ).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(SchemaApplyValidationError);
+      expect((err as SchemaApplyValidationError).errors).toContainEqual(
+        expect.objectContaining({ path: 'contentTypes[0].fields[1].options' })
+      );
       expect(await prisma.contentType.count()).toBe(0);
     });
 

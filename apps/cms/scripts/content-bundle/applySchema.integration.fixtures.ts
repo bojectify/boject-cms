@@ -223,3 +223,21 @@ export const articleRequiredBooleanNoDefault: Bundle = makeBundle({
     ]),
   ],
 });
+
+/**
+ * Article with a SELECT `tone` whose default is not among its choices
+ * (#344) — rejected by the field-default check, which reports an indexed path
+ * (contentTypes[0].fields[1].options) like every other bundle error.
+ */
+export const articleSelectDefaultNotInChoices: Bundle = makeBundle({
+  contentTypes: [
+    ct('Article', {}, [
+      titleField(),
+      field('tone', FIELD_TYPES.SELECT, {
+        name: 'Tone',
+        order: 1,
+        options: { choices: ['formal', 'casual'], default: 'sarcastic' },
+      }),
+    ]),
+  ],
+});
