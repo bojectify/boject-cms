@@ -260,6 +260,9 @@ export async function runUpgrade(
           params.cwd,
           rewriteFromTags(dockerfile, currentRef, targetTag)
         );
+        params.stdout(
+          `Dockerfile FROM updated to ${newRef}; commit it with docker-compose.yml.`
+        );
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         params.stderr(

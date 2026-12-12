@@ -696,4 +696,37 @@ describe('Dockerfile FROM (#523)', () => {
     );
     expect(await readFile(composePath(), 'utf8')).toContain(`${IMG}:1.1.0`);
   });
+
+  const UPDATED = (tag: string) =>
+    `Dockerfile FROM updated to ${IMG}:${tag}; commit it with docker-compose.yml.`;
+
+  it('prints a note when it rewrites an in-step Dockerfile', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:1.0.0`));
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).toContain(UPDATED('1.1.0'));
+  });
+
+  it('prints a note when it rewrites a mismatched Dockerfile', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:0.9.0`));
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).toContain(UPDATED('1.1.0'));
+  });
+
+  it('prints no update note when the write fails', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt(`${IMG}:1.0.0`));
+    vi.mocked(dockerfileModule.writeDockerfile).mockRejectedValueOnce(
+      new Error('EACCES')
+    );
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).not.toContain('Dockerfile FROM updated');
+  });
+
+  it('prints no update note without a Dockerfile', async () => {
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).not.toContain('Dockerfile FROM updated');
+  });
 });
