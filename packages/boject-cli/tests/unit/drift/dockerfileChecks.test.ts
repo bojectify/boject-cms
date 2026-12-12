@@ -163,3 +163,32 @@ describe('dockerfileFromTag', () => {
     );
   });
 });
+
+describe('shared skip preconditions', () => {
+  const checks = [deployDockerfile, dockerignoreMissing, dockerfileFromTag];
+  const conditions: Array<[string, () => Promise<unknown>]> = [
+    [
+      'no docker-compose.yml',
+      async () => {
+        await rm(join(root, 'docker-compose.yml'));
+        return ctxFor();
+      },
+    ],
+    [
+      'compose without a cms image',
+      async () => {
+        await write('docker-compose.yml', 'services:\n  cms: {}\n');
+        return ctxFor();
+      },
+    ],
+    ['imageRef null', () => ctxFor(null)],
+  ];
+
+  for (const check of checks) {
+    it.each(conditions)(`${check.id} skips: %s`, async (_name, setup) => {
+      await write('Dockerfile', renderDockerfile({ imageTag: COMPOSE_REF }));
+      const ctx = (await setup()) as Awaited<ReturnType<typeof ctxFor>>;
+      expect(await check.run(ctx)).toHaveProperty('skipped');
+    });
+  }
+});

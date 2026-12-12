@@ -25,6 +25,24 @@ function composeImage(ctx: DriftContext): string | null {
   return typeof cms.image === 'string' && cms.image !== '' ? cms.image : null;
 }
 
+/**
+ * Every check here needs the compose cms image (to know which FROM lines are
+ * ours) and the ref snippets should name; without them, skip.
+ */
+function preconditions(
+  ctx: DriftContext
+): { composeRef: string; imageRef: string } | { skipped: string } {
+  if (ctx.compose === null) return { skipped: 'no docker-compose.yml found' };
+  const composeRef = composeImage(ctx);
+  if (composeRef === null) {
+    return { skipped: 'no services.cms.image in docker-compose.yml' };
+  }
+  if (ctx.imageRef === null) {
+    return { skipped: "couldn't determine the CMS image to build FROM" };
+  }
+  return { composeRef, imageRef: ctx.imageRef };
+}
+
 async function hasDockerignore(root: string): Promise<boolean> {
   try {
     await access(join(root, '.dockerignore'));
@@ -40,12 +58,11 @@ export const deployDockerfile: DriftCheck = {
   appliesFrom: null,
   severity: 'advice',
   async run(ctx) {
-    if (ctx.imageRef === null) {
-      return { skipped: "couldn't determine the CMS image to build FROM" };
-    }
+    const pre = preconditions(ctx);
+    if ('skipped' in pre) return pre;
     if ((await readDockerfile(ctx.root)) !== null) return null;
     const snippets = [
-      { file: 'Dockerfile', text: renderDockerfileSnippet(ctx.imageRef) },
+      { file: 'Dockerfile', text: renderDockerfileSnippet(pre.imageRef) },
     ];
     if (!(await hasDockerignore(ctx.root))) {
       snippets.push({ file: '.dockerignore', text: DOCKERIGNORE_SNIPPET });
@@ -67,6 +84,8 @@ export const dockerignoreMissing: DriftCheck = {
   appliesFrom: null,
   severity: 'warning',
   async run(ctx) {
+    const pre = preconditions(ctx);
+    if ('skipped' in pre) return pre;
     if ((await readDockerfile(ctx.root)) === null) return null;
     if (await hasDockerignore(ctx.root)) return null;
     return {
@@ -83,12 +102,11 @@ export const dockerfileFromTag: DriftCheck = {
   appliesFrom: null,
   severity: 'warning',
   async run(ctx) {
+    const pre = preconditions(ctx);
+    if ('skipped' in pre) return pre;
+    const { composeRef, imageRef } = pre;
     const content = await readDockerfile(ctx.root);
     if (content === null) return null;
-    const composeRef = composeImage(ctx);
-    if (composeRef === null) {
-      return { skipped: 'no services.cms.image in docker-compose.yml' };
-    }
     const lines = findFromLines(content, composeRef);
     if (lines.length === 0) {
       return {
@@ -105,9 +123,7 @@ export const dockerfileFromTag: DriftCheck = {
         `Dockerfile FROM is ${fromTags.join(', ')}, but docker-compose.yml is ${composeTag}.`,
         '`boject upgrade` keeps them in step; set the FROM line to match.',
       ],
-      snippets: [
-        { file: 'Dockerfile', text: `FROM ${ctx.imageRef ?? composeRef}` },
-      ],
+      snippets: [{ file: 'Dockerfile', text: `FROM ${imageRef}` }],
       notesVersion: NOTES_VERSION,
     };
   },
