@@ -239,6 +239,7 @@ describe('identifier rules (#451)', () => {
 
   it('does not case-check entry contentTypeIdentifier in an entries-only bundle', () => {
     const result = validateBundle(bundleEntriesOnlyLowercaseType);
+    expect(result.ok).toBe(true);
     expect(
       result.errors.find((e) => e.code === 'IDENTIFIER_CASE')
     ).toBeUndefined();
