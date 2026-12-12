@@ -5,6 +5,14 @@ import {
   cliVersionReminder,
   cliVersionWarning,
 } from '../cliVersion.js';
+import {
+  PIN_FILES,
+  isPinManaged,
+  readPinFile,
+  rewritePins,
+  writePinFile,
+  type PinFile,
+} from '../cliPin.js';
 import { readComposeImage, writeComposeImage } from '../compose.js';
 import { loadProjectConfig } from '../config.js';
 import {
@@ -15,6 +23,7 @@ import {
   writeDockerfile,
   type FromMatch,
 } from '../dockerfile.js';
+import { cliVersionOnNpm, type NpmLookup } from '../npmRegistry.js';
 import { pollHealth } from '../health.js';
 import { createDriftContext } from '../drift/context.js';
 import { DRIFT_CHECKS } from '../drift/checks/index.js';
@@ -127,6 +136,27 @@ function fromMismatchWarnings(
     );
 }
 
+/** One stderr line per distinct pin per file that differs from the compose tag. */
+function pinMismatchWarnings(files: PinFile[], composeTag: string): string[] {
+  return files.flatMap((f) =>
+    f.pins
+      .filter((pin) => pin !== composeTag)
+      .map(
+        (pin) =>
+          `Warning: ${f.file} pins @boject/cli@${pin}, but docker-compose.yml is ${composeTag}.`
+      )
+  );
+}
+
+/** `- old` / `+ new` pairs for each line a pin rewrite changes. */
+function pinDiffLines(file: PinFile, targetTag: string): string[] {
+  const before = file.content.split('\n');
+  const after = rewritePins(file.content, targetTag).split('\n');
+  return before.flatMap((line, i) =>
+    line === after[i] ? [] : [`- ${line.trim()}`, `+ ${after[i].trim()}`]
+  );
+}
+
 function customisedNote(currentRef: string): string {
   return `Dockerfile left unchanged: no FROM line uses ${imageName(currentRef)} with a plain tag.`;
 }
@@ -176,10 +206,33 @@ export async function runUpgrade(
     dockerfile === null ? [] : findFromLines(dockerfile, currentRef);
   const mismatches = fromMismatchWarnings(fromMatches, currentTag);
 
+  // Pins are only managed on the official image; elsewhere stay silent. An
+  // unreadable or unparsable file is skipped with a warning, never a block.
+  const pinManaged = isPinManaged(currentRef);
+  const pinFiles: PinFile[] = [];
+  if (pinManaged) {
+    for (const file of PIN_FILES) {
+      try {
+        const pinFile = await readPinFile(params.cwd, file);
+        if (pinFile) pinFiles.push(pinFile);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        params.stderr(
+          `Warning: could not read ${file} (${message}); its CLI pin was not checked or updated.`
+        );
+      }
+    }
+  }
+  const pinMismatches = pinMismatchWarnings(pinFiles, currentTag);
+
   if (currentTag === targetTag) {
     for (const w of mismatches) params.stderr(w);
     if (mismatches.length > 0) {
       params.stderr(`Set it to: FROM ${currentRef}`);
+    }
+    for (const w of pinMismatches) params.stderr(w);
+    if (pinMismatches.length > 0) {
+      params.stderr(`Set it to: @boject/cli@${currentTag}`);
     }
     if (flags.check) {
       return { exitCode: 0, message: `Up to date: ${currentTag}` };
@@ -189,6 +242,7 @@ export async function runUpgrade(
 
   if (flags.check) {
     for (const w of mismatches) params.stderr(w);
+    for (const w of pinMismatches) params.stderr(w);
     return {
       exitCode: 1,
       message: `Update available: ${currentTag} → ${targetTag}`,
@@ -228,6 +282,26 @@ export async function runUpgrade(
     };
   }
 
+  // Pins that would move; only then is the npm lookup worth making.
+  const stalePinFiles = pinFiles.filter((f) =>
+    f.pins.some((pin) => pin !== targetTag)
+  );
+  const releaseTarget = semver.valid(targetTag) !== null;
+  const nonReleaseNote =
+    stalePinFiles.length > 0 && !releaseTarget
+      ? `CLI pin left unchanged: ${targetTag} is not a release version.`
+      : null;
+  const pinRewrite = stalePinFiles.length > 0 && releaseTarget;
+  const pinLookup: NpmLookup | null = pinRewrite
+    ? await cliVersionOnNpm(targetTag)
+    : null;
+  const pinUnavailableWarning =
+    pinLookup && !pinLookup.available
+      ? `Warning: @boject/cli@${targetTag} isn't available on npm (${pinLookup.reason}); CLI pin left at ${[
+          ...new Set(stalePinFiles.flatMap((f) => f.pins)),
+        ].join(', ')}. Set it by hand once it's published.`
+      : null;
+
   if (flags.dryRun) {
     return {
       exitCode: blocked ? 1 : 0,
@@ -247,6 +321,17 @@ export async function runUpgrade(
           : dockerfile !== null
             ? ['', customisedNote(currentRef)]
             : []),
+        ...(pinUnavailableWarning
+          ? ['', pinUnavailableWarning]
+          : pinRewrite
+            ? stalePinFiles.flatMap((f) => [
+                '',
+                `--- ${f.file} (dry run)`,
+                ...pinDiffLines(f, targetTag),
+              ])
+            : nonReleaseNote
+              ? ['', nonReleaseNote]
+              : []),
         ...(blocked
           ? [
               '',
@@ -281,6 +366,34 @@ export async function runUpgrade(
     } else {
       params.stdout(customisedNote(currentRef));
     }
+  }
+
+  if (pinUnavailableWarning) {
+    params.stderr(pinUnavailableWarning);
+  } else if (pinRewrite) {
+    const written: string[] = [];
+    for (const f of stalePinFiles) {
+      try {
+        await writePinFile(
+          params.cwd,
+          f.file,
+          rewritePins(f.content, targetTag)
+        );
+        written.push(f.file);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        params.stderr(
+          `Warning: could not update ${f.file} (${message}); set @boject/cli@${targetTag} by hand.`
+        );
+      }
+    }
+    if (written.length > 0) {
+      params.stdout(
+        `CLI pinned to @boject/cli@${targetTag} in ${written.join(', ')}; commit with docker-compose.yml.`
+      );
+    }
+  } else if (nonReleaseNote) {
+    params.stdout(nonReleaseNote);
   }
 
   const pull = await params.runner.run('docker', ['compose', 'pull', 'cms'], {

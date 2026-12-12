@@ -80,7 +80,9 @@ Before changing anything, `upgrade` runs the same drift checks as [`boject docto
 
 `upgrade` also updates the `FROM` tag in a `Dockerfile` that builds from the same image as `docker-compose.yml`. A `Dockerfile` with no plain-tag `FROM` of that image (another image, a digest, or a `${VAR}` tag) is left unchanged, with a note. An unreadable `Dockerfile` is skipped with a warning. `--dry-run` shows the change, and `--check` warns when the two tags already differ.
 
-The drift report goes to stdout. The checks only read your files; the image tag in `docker-compose.yml` and a matching `Dockerfile` `FROM` tag are the only things `upgrade` writes.
+On the official image, `upgrade` also moves the exact `@boject/cli@<version>` pins that `create-boject-cms` writes into `package.json` scripts and `.mcp.json`, so the CLI you run stays in step with the image. It only does so when the new version exists on npm; otherwise it leaves the pins and warns. A non-release target such as `dev`, or a project on another image, leaves them alone. `--dry-run` shows the change, and `--check` warns when a pin differs from the compose tag.
+
+The drift report goes to stdout. The checks only read your files; the image tag in `docker-compose.yml`, a matching `Dockerfile` `FROM` tag, and exact `@boject/cli@<version>` pins in `package.json` and `.mcp.json` are the only things `upgrade` writes.
 
 ### `boject doctor`
 
