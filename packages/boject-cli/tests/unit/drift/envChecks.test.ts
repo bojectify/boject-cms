@@ -238,6 +238,9 @@ describe('DRIFT_CHECKS', () => {
       'env-local-gitignored',
       'cli-api-key',
       'stale-bootstrap-key',
+      'deploy-dockerfile',
+      'dockerignore-missing',
+      'dockerfile-from-tag',
     ]);
   });
 });

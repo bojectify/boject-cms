@@ -49,3 +49,19 @@ export function searchCacheEnvLines(
 export function releaseNotesUrl(version: string): string {
   return `https://github.com/bojectify/boject-cms/releases/tag/v${version}`;
 }
+
+/**
+ * Copies of the create-boject-cms Dockerfile / .dockerignore templates
+ * (src/templates/dockerfile.ts); the scaffoldSnippets test keeps them in step.
+ */
+export function renderDockerfileSnippet(imageRef: string): string {
+  return `# Deployable image: the pinned CMS image plus this project's content-types/,
+# which the CMS applies to the database on every boot.
+# \`boject upgrade\` keeps the FROM tag in step with docker-compose.yml.
+FROM ${imageRef}
+COPY --chown=cms:cms content-types/ /app/content-types/
+ENV BOJECT_SCHEMA_DIR=/app/content-types
+`;
+}
+
+export const DOCKERIGNORE_SNIPPET = '*\n!content-types/\n';

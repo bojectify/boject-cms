@@ -54,6 +54,7 @@ export async function runDoctor(params: DoctorParams): Promise<DoctorResult> {
     version,
     shellEnv,
     isGitIgnored,
+    imageRef: image,
   });
   const report = await runDriftChecks(ctx, DRIFT_CHECKS);
 

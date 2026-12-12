@@ -59,4 +59,10 @@ export interface DriftContext {
   readEnvFile(name: EnvFileName): Promise<Record<string, string> | null>;
   isGitIgnored(path: string): Promise<boolean | null>;
   compose: Record<string, unknown> | null;
+  /**
+   * The full image ref snippets should name: the upgrade target during
+   * `boject upgrade` (compose isn't rewritten yet), compose's own ref in
+   * `boject doctor`. Null when the caller has none.
+   */
+  imageRef: string | null;
 }

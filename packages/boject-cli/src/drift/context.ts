@@ -10,6 +10,7 @@ export interface CreateDriftContextOptions {
   version: string | null;
   shellEnv: Readonly<Record<string, string | undefined>>;
   isGitIgnored?: (path: string, root: string) => Promise<boolean | null>;
+  imageRef?: string | null;
 }
 
 function isEnoent(err: unknown): boolean {
@@ -37,6 +38,7 @@ export async function createDriftContext({
   version,
   shellEnv,
   isGitIgnored = gitCheckIgnore,
+  imageRef = null,
 }: CreateDriftContextOptions): Promise<DriftContext> {
   const compose = await readCompose(root);
   const envCache = new Map<EnvFileName, Record<string, string> | null>();
@@ -46,6 +48,7 @@ export async function createDriftContext({
     version,
     shellEnv,
     compose,
+    imageRef,
     async readEnvFile(name) {
       if (envCache.has(name)) return envCache.get(name) ?? null;
       let result: Record<string, string> | null;

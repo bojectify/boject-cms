@@ -157,6 +157,7 @@ export async function runUpgrade(
     version: toDriftVersion(targetTag),
     shellEnv: params.shellEnv ?? {},
     isGitIgnored: params.isGitIgnored,
+    imageRef: `${registry}/${repository}:${targetTag}`,
   });
   const report = await runDriftChecks(ctx, DRIFT_CHECKS);
   const findings: DriftFinding[] = report.findings

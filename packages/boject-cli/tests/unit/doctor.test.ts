@@ -9,6 +9,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  DOCKERIGNORE,
+  renderDockerfile,
+} from '../../../create-boject-cms/src/templates/dockerfile.js';
 import { renderDockerCompose } from '../../../create-boject-cms/src/templates/dockerCompose.js';
 import { runDoctor } from '../../src/commands/doctor.js';
 
@@ -40,6 +44,11 @@ async function scaffold(
   await writeFile(join(cwd, 'docker-compose.yml'), compose(tag));
   await writeFile(join(cwd, '.env'), env);
   await writeFile(join(cwd, '.env.local'), local);
+  await writeFile(
+    join(cwd, 'Dockerfile'),
+    renderDockerfile({ imageTag: `ghcr.io/bojectify/boject-cms:${tag}` })
+  );
+  await writeFile(join(cwd, '.dockerignore'), DOCKERIGNORE);
 }
 
 describe('runDoctor', () => {

@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import {
+  DOCKERIGNORE,
+  renderDockerfile,
+} from '../../../../create-boject-cms/src/templates/dockerfile.js';
 import { renderDockerCompose } from '../../../../create-boject-cms/src/templates/dockerCompose.js';
 import {
   CMS_DEPENDS_ON_LINES,
   MEILI_VOLUME_LINE,
+  DOCKERIGNORE_SNIPPET,
   MEILISEARCH_SERVICE_BLOCK,
   REDIS_SERVICE_BLOCK,
   releaseNotesUrl,
+  renderDockerfileSnippet,
   searchCacheEnvLines,
 } from '../../../src/drift/scaffoldSnippets.js';
 
@@ -32,5 +38,13 @@ describe('scaffold snippets', () => {
     expect(releaseNotesUrl('0.0.3')).toBe(
       'https://github.com/bojectify/boject-cms/releases/tag/v0.0.3'
     );
+  });
+
+  it('Dockerfile + .dockerignore snippets match the create-boject-cms templates', () => {
+    const ref = 'ghcr.io/bojectify/boject-cms:0.0.4';
+    expect(renderDockerfileSnippet(ref)).toBe(
+      renderDockerfile({ imageTag: ref })
+    );
+    expect(DOCKERIGNORE_SNIPPET).toBe(DOCKERIGNORE);
   });
 });
