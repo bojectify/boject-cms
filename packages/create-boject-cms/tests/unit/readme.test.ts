@@ -274,6 +274,9 @@ describe('renderReadme Deploying section (#523)', () => {
       'MEILI_MASTER_KEY',
       'REDIS_URL',
       'boject upgrade',
+      'BOJECT_BOOTSTRAP_API_KEY',
+      'BOJECT_BOOTSTRAP_API_KEY_SCOPES',
+      'boject apikey create',
     ]) {
       expect(section).toContain(needle);
     }

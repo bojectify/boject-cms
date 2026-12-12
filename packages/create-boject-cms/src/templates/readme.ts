@@ -202,7 +202,7 @@ Two ways to deploy:
 
 Set up the deployment:
 
-- **Environment variables:** set them in your host's settings, not \`.env\`. That file is gitignored and excluded from the build. Don't copy \`BOJECT_INITIAL_STARTER\` (the built image has no starters, so it is skipped) or \`BOJECT_HOST_PORT\`.
+- **Environment variables:** set them in your host's settings, not \`.env\`. That file is gitignored and excluded from the build. Don't copy \`BOJECT_INITIAL_STARTER\` (the built image has no starters, so it is skipped) or \`BOJECT_HOST_PORT\`. Don't copy \`BOJECT_BOOTSTRAP_API_KEY\` or \`BOJECT_BOOTSTRAP_API_KEY_SCOPES\` either: they would make the local CLI key in \`.env.local\` valid against production. Create a production key with \`boject apikey create\` instead.
 - **Persistence:** give \`/app/storage\` a persistent volume. Uploads live there.
 - **Supporting services:** run Postgres, Meilisearch and Redis as separate managed services or containers, and set \`DATABASE_URL\`, \`MEILI_URL\`, \`MEILI_MASTER_KEY\` and \`REDIS_URL\` to point at them.
 - **Health check:** point your host's health check at \`/api/health\`.
