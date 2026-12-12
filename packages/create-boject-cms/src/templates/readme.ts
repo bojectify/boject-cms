@@ -191,6 +191,25 @@ development; commit the file alongside your code so production deploys converge
 to the same schema. Destructive changes (removing types or fields) are blocked
 by default — set \`BOJECT_ALLOW_DESTRUCTIVE_SCHEMA=true\` in \`.env\` to allow them.
 
+## Deploying
+
+This project includes a \`Dockerfile\` and a \`.dockerignore\`. The image is the pinned CMS image plus your \`content-types/\` folder, with \`BOJECT_SCHEMA_DIR\` already set, so the schema is applied on every boot. \`.dockerignore\` only lets \`content-types/\` into the build, so \`.env\` never reaches a builder.
+
+Two ways to deploy:
+
+- Let your host build from the repo using the \`Dockerfile\`.
+- Run \`docker build\` yourself and push the image to a registry your host pulls from.
+
+Set up the deployment:
+
+- **Environment variables:** set them in your host's settings, not \`.env\`. That file is gitignored and excluded from the build. Don't copy \`BOJECT_INITIAL_STARTER\` (the built image has no starters, so it is skipped) or \`BOJECT_HOST_PORT\`.
+- **Persistence:** give \`/app/storage\` a persistent volume. Uploads live there.
+- **Supporting services:** run Postgres, Meilisearch and Redis as separate managed services or containers, and set \`DATABASE_URL\`, \`MEILI_URL\`, \`MEILI_MASTER_KEY\` and \`REDIS_URL\` to point at them.
+- **Health check:** point your host's health check at \`/api/health\`.
+- **Lock the schema:** set \`BOJECT_SCHEMA_READONLY=true\` on deployed environments, so the schema only changes through your committed file.
+- **Blocked schema changes:** a destructive schema change that isn't allowed makes the container exit at boot. A host with health-checked rollouts then keeps the previous deployment running.
+- **Upgrades:** \`boject upgrade\` keeps the \`FROM\` tag in the \`Dockerfile\` in step with \`docker-compose.yml\`, so commit both files together.
+
 ${aiSection}## Stop the CMS
 
 \`\`\`bash
