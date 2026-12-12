@@ -16,10 +16,14 @@ export interface ParityAllowances {
 
 export type ParityResult = { ok: true } | { ok: false; reason: string };
 
-// `import` at the start of a line, through the terminating `;` — covers
-// multi-line `{ … }` lists, `import type`, and side-effect imports. A dynamic
-// `import(` call is code, not a statement to drop.
-const IMPORT_STATEMENT = /^import(?!\s*\()\b[\s\S]*?;[ \t]*(?:\r?\n|$)/gm;
+// `import` at the start of a line, through its quoted module specifier and the
+// rest of that line (an optional `;` and any trailing comment) — covers
+// multi-line `{ … }` lists, `import type`, side-effect imports and
+// semicolon-less imports. Ending at the specifier, not at the next `;`, means a
+// trailing comment can't make the match run on and swallow code. A dynamic
+// `import(` call and `import.meta` are code, not statements to drop.
+const IMPORT_STATEMENT =
+  /^import(?!\s*[(.])\b[^'"]*?['"][^'"\n]+['"][^\n]*(?:\r?\n|$)/gm;
 
 const CONTEXT_LINES = 3;
 

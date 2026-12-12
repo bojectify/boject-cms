@@ -20,6 +20,22 @@ describe('normaliseSource', () => {
     expect(normaliseSource(src)).toBe('let t: T;');
   });
 
+  it('ends an import with a trailing comment at its own line', () => {
+    const src =
+      "import { a } from './a'; // eslint-disable-line\nconst x = 1;\nconst y = 2;";
+    expect(normaliseSource(src)).toBe('const x = 1;\nconst y = 2;');
+  });
+
+  it('ends a semicolon-less import at its module specifier', () => {
+    const src = "import { a } from './a'\nconst x = 1;\nconst y = 2;";
+    expect(normaliseSource(src)).toBe('const x = 1;\nconst y = 2;');
+  });
+
+  it('keeps import.meta code at the start of a line', () => {
+    const src = 'const a = 1;\nimport.meta.env.X = 1;\nconst b = 2;';
+    expect(normaliseSource(src)).toBe(src);
+  });
+
   it('strips a leading // block and a leading /** */ block', () => {
     expect(normaliseSource('// header\n// more\nconst a = 1;')).toBe(
       'const a = 1;'
@@ -76,6 +92,16 @@ describe('compareVendored', () => {
     expect(result.reason).toContain(paths.vendoredPath);
     expect(result.reason).toContain("export const msg = 'two';");
     expect(result.reason).toContain('mirror the change');
+  });
+
+  it('fails body drift after an import that carries a trailing comment', () => {
+    const imp = "import { a } from './a'; // eslint-disable-line\n";
+    const result = compareVendored({
+      ...paths,
+      canonical: `${imp}export const x = 1;\nexport const y = a;`,
+      vendored: `${imp}export const x = 999;\nexport const y = a;`,
+    });
+    expect(result.ok).toBe(false);
   });
 
   it('fails a changed body line on the canonical side', () => {
