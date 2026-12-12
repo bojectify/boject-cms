@@ -28,10 +28,17 @@ describe('detectPackageManager', () => {
     ],
     [
       'yarn/4.5.0 npm/? node/v22.0.0 darwin arm64',
-      'yarn',
+      'npm',
       `npx ${SPEC}`,
-      'yarn run upgrade',
-      'yarn boject schema pull',
+      'npm run upgrade',
+      'npm run boject -- schema pull',
+    ],
+    [
+      'yarn npm/? node/v22.0.0',
+      'npm',
+      `npx ${SPEC}`,
+      'npm run upgrade',
+      'npm run boject -- schema pull',
     ],
     [
       'bun/1.1.30 npm/? node/v22.0.0 darwin arm64',

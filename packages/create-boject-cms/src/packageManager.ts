@@ -32,9 +32,10 @@ const NPM: PackageManagerInfo = {
   runWithArgs: (script, args) => `npm run ${script} -- ${args}`,
 };
 
-// `yarn dlx` (berry) can't run in a project without a yarn.lock, which a
-// fresh scaffold doesn't have, so every yarn version dlx's through npx.
-const YARN: PackageManagerInfo = {
+// Only classic yarn (1.x) keeps its own row. Yarn berry (2+) can't run a
+// script in a project without a yarn.lock, which a fresh scaffold doesn't
+// have, so it renders like npm.
+const YARN_CLASSIC: PackageManagerInfo = {
   name: PACKAGE_MANAGERS.yarn,
   dlx: (spec) => `npx ${spec}`,
   run: (script) => `yarn run ${script}`,
@@ -60,8 +61,10 @@ export function detectPackageManager(
   switch (name) {
     case PACKAGE_MANAGERS.pnpm:
       return PNPM;
-    case PACKAGE_MANAGERS.yarn:
-      return YARN;
+    case PACKAGE_MANAGERS.yarn: {
+      const version = token.split('/')[1] ?? '';
+      return version.startsWith('1.') ? YARN_CLASSIC : NPM;
+    }
     case PACKAGE_MANAGERS.bun:
       return BUN;
     default:
