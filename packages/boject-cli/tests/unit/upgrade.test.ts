@@ -999,6 +999,7 @@ describe('CLI pin (#555)', () => {
       const { err } = await run({ check: true, to: '1.4.0' });
       expect(err).not.toContain('pins @boject/cli@');
       expect(err).not.toContain('Set it to: @boject/cli@');
+      expect(cliVersionOnNpm).not.toHaveBeenCalled();
     });
   });
 
