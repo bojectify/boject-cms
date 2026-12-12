@@ -9,6 +9,7 @@ import type { Blocker, SchemaPlan } from './schemaPlan.types';
 export interface BundleValidationError {
   path: string;
   message: string;
+  code?: string;
 }
 
 export class SchemaApplyValidationError extends Error {

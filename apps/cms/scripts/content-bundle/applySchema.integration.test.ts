@@ -33,6 +33,7 @@ import {
   articleWithFieldDefaults,
   articleRequiredBooleanNoDefault,
   articleWithReservedField,
+  lowercaseTypeBundle,
 } from './applySchema.integration.fixtures';
 import { SchemaApplyValidationError } from './applySchemaErrors';
 
@@ -122,11 +123,32 @@ describe('applySchema', () => {
     });
 
     it('rejects a bundle field with a reserved identifier', async () => {
-      await expect(
-        applySchema(prisma, articleWithReservedField, {})
-      ).rejects.toThrow(SchemaApplyValidationError);
+      const err = await applySchema(prisma, articleWithReservedField, {}).catch(
+        (e: unknown) => e
+      );
+      expect(err).toBeInstanceOf(SchemaApplyValidationError);
+      expect((err as SchemaApplyValidationError).errors).toContainEqual(
+        expect.objectContaining({
+          path: 'contentTypes[0].fields[1].identifier',
+          code: 'RESERVED_IDENTIFIER',
+        })
+      );
 
       // Rejected before the transaction — nothing was created.
+      expect(await prisma.contentType.count()).toBe(0);
+    });
+
+    it('rejects a bundle with a lowercase content-type identifier', async () => {
+      const err = await applySchema(prisma, lowercaseTypeBundle, {}).catch(
+        (e: unknown) => e
+      );
+      expect(err).toBeInstanceOf(SchemaApplyValidationError);
+      expect((err as SchemaApplyValidationError).errors).toContainEqual(
+        expect.objectContaining({
+          path: 'contentTypes[0].identifier',
+          code: 'IDENTIFIER_CASE',
+        })
+      );
       expect(await prisma.contentType.count()).toBe(0);
     });
   });

@@ -221,6 +221,30 @@ describe('POST /api/schema/apply', () => {
     expect(Array.isArray(body.data?.errors)).toBe(true);
   });
 
+  it('POST /api/schema/apply returns BUNDLE_INVALID with a code for a bad identifier', async () => {
+    const key = await makeKey(['schema:write']);
+    const bundle = structuredClone(SAMPLE.bundle) as {
+      contentTypes: { identifier: string }[];
+    };
+    bundle.contentTypes[0]!.identifier = 'lowercaseType';
+    const res = await fetch('/api/schema/apply', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({ bundle }),
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as {
+      data?: { error?: string; errors?: { code?: string }[] };
+    };
+    expect(body.data?.error).toBe('BUNDLE_INVALID');
+    expect(body.data?.errors).toContainEqual(
+      expect.objectContaining({ code: 'IDENTIFIER_CASE' })
+    );
+  });
+
   it('returns 400 SCHEMA_APPLY_BLOCKED with blockers and plan', async () => {
     // Seed a type + entry, then send an empty bundle without
     // allowDestructive — the planner blocks the removal.

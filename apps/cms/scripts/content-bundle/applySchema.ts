@@ -16,7 +16,6 @@ import type { CurrentSchemaSnapshot, SchemaPlan } from './schemaPlan.types';
 import { effectiveBundleUnique } from './schemaPlan.types';
 import { validateBundle } from './validate';
 import { checkFieldDefault } from '../../utils/fieldDefaults';
-import { isReservedFieldIdentifier } from '../../utils/reservedFieldIdentifiers';
 import {
   SchemaApplyBlockedError,
   SchemaApplyValidationError,
@@ -168,21 +167,14 @@ export async function applySchema(
     throw new SchemaApplyValidationError(validation.errors);
   }
 
-  // Per-field semantic validation the offline validateBundle doesn't carry:
-  // reserved-identifier rejection (a field whose identifier collides with the
-  // built-in entry envelope) + field-default validation (#344 — default on an
-  // unsupported type, a type-mismatched default, or a required BOOLEAN with no
-  // True/False default). Both are rejected by the CMS UI + field REST API, so
-  // the import path enforces them here too.
+  // Per-field semantic validation validateBundle doesn't carry: field-default
+  // validation (#344 — default on an unsupported type, a type-mismatched
+  // default, or a required BOOLEAN with no True/False default). The CMS UI +
+  // field REST API reject these too, so the import path enforces them here.
+  // Identifier casing + reserved names are enforced by validateBundle (#451).
   const fieldErrors: BundleValidationError[] = [];
   for (const ct of bundle.contentTypes ?? []) {
     for (const field of ct.fields) {
-      if (isReservedFieldIdentifier(field.identifier)) {
-        fieldErrors.push({
-          path: `contentTypes.${ct.identifier}.fields.${field.identifier}`,
-          message: `Field identifier '${field.identifier}' is reserved (it collides with a built-in entry field).`,
-        });
-      }
       const message = checkFieldDefault(
         field.type,
         field.options,
