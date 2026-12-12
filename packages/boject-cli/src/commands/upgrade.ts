@@ -7,6 +7,14 @@ import {
 } from '../cliVersion.js';
 import { readComposeImage, writeComposeImage } from '../compose.js';
 import { loadProjectConfig } from '../config.js';
+import {
+  findFromLines,
+  imageName,
+  readDockerfile,
+  rewriteFromTags,
+  writeDockerfile,
+  type FromMatch,
+} from '../dockerfile.js';
 import { pollHealth } from '../health.js';
 import { createDriftContext } from '../drift/context.js';
 import { DRIFT_CHECKS } from '../drift/checks/index.js';
@@ -106,6 +114,23 @@ async function resolveCmsUrl(
   }
 }
 
+/** One stderr line per FROM whose tag differs from the compose tag. */
+function fromMismatchWarnings(
+  matches: FromMatch[],
+  composeTag: string
+): string[] {
+  return matches
+    .filter((m) => m.tag !== composeTag)
+    .map(
+      (m) =>
+        `Warning: Dockerfile FROM is ${m.tag ?? '(no tag)'}, but docker-compose.yml is ${composeTag}.`
+    );
+}
+
+function customisedNote(currentRef: string): string {
+  return `Dockerfile left unchanged: no FROM line uses ${imageName(currentRef)}.`;
+}
+
 export async function runUpgrade(
   params: UpgradeParams
 ): Promise<UpgradeResult> {
@@ -136,7 +161,17 @@ export async function runUpgrade(
   const cliWarning = cliVersionWarning(cliVersion, targetTag);
   if (cliWarning) params.stderr(cliWarning);
 
+  // Read once: the same view drives warnings, the dry-run diff and the write.
+  const dockerfile = await readDockerfile(params.cwd);
+  const fromMatches =
+    dockerfile === null ? [] : findFromLines(dockerfile, currentRef);
+  const mismatches = fromMismatchWarnings(fromMatches, currentTag);
+
   if (currentTag === targetTag) {
+    for (const w of mismatches) params.stderr(w);
+    if (mismatches.length > 0) {
+      params.stderr(`Set it to: FROM ${currentRef}`);
+    }
     if (flags.check) {
       return { exitCode: 0, message: `Up to date: ${currentTag}` };
     }
@@ -144,6 +179,7 @@ export async function runUpgrade(
   }
 
   if (flags.check) {
+    for (const w of mismatches) params.stderr(w);
     return {
       exitCode: 1,
       message: `Update available: ${currentTag} → ${targetTag}`,
@@ -190,6 +226,18 @@ export async function runUpgrade(
         '--- docker-compose.yml (dry run)',
         `- image: ${repository}:${currentTag}`,
         `+ image: ${repository}:${targetTag}`,
+        ...(fromMatches.length > 0
+          ? [
+              '',
+              '--- Dockerfile (dry run)',
+              ...fromMatches.flatMap((m) => [
+                `- ${m.text}`,
+                `+ ${rewriteFromTags(m.text, currentRef, targetTag)}`,
+              ]),
+            ]
+          : dockerfile !== null
+            ? ['', customisedNote(currentRef)]
+            : []),
         ...(blocked
           ? [
               '',
@@ -205,6 +253,23 @@ export async function runUpgrade(
 
   const newRef = `${registry}/${repository}:${targetTag}`;
   await writeComposeImage(composePath, newRef);
+  if (dockerfile !== null) {
+    if (fromMatches.length > 0) {
+      try {
+        await writeDockerfile(
+          params.cwd,
+          rewriteFromTags(dockerfile, currentRef, targetTag)
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        params.stderr(
+          `Warning: could not update Dockerfile (${message}); set its FROM to ${newRef} by hand.`
+        );
+      }
+    } else {
+      params.stdout(customisedNote(currentRef));
+    }
+  }
 
   const pull = await params.runner.run('docker', ['compose', 'pull', 'cms'], {
     cwd: params.cwd,
