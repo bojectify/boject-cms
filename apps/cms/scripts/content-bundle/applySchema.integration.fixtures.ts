@@ -229,8 +229,11 @@ export const articleRequiredBooleanNoDefault: Bundle = makeBundle({
  * (#344) — rejected by the field-default check, which reports an indexed path
  * (contentTypes[0].fields[1].options) like every other bundle error.
  */
+// The bad field sits in the SECOND content type, at fields[1], so the test
+// pins both indices of the reported path.
 export const articleSelectDefaultNotInChoices: Bundle = makeBundle({
   contentTypes: [
+    ct('Author', {}, [titleField()]),
     ct('Article', {}, [
       titleField(),
       field('tone', FIELD_TYPES.SELECT, {

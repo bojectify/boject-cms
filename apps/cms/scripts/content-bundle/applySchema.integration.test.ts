@@ -131,7 +131,7 @@ describe('applySchema', () => {
       ).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(SchemaApplyValidationError);
       expect((err as SchemaApplyValidationError).errors).toContainEqual(
-        expect.objectContaining({ path: 'contentTypes[0].fields[1].options' })
+        expect.objectContaining({ path: 'contentTypes[1].fields[1].options' })
       );
       expect(await prisma.contentType.count()).toBe(0);
     });
