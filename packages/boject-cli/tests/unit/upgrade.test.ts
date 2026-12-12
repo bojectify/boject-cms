@@ -316,7 +316,7 @@ describe('runUpgrade', () => {
       expect(message).toContain('not applied');
       expect(stderr).toHaveBeenCalledWith(
         expect.stringMatching(
-          /^Warning: this CLI is 0\.0\.1 but the CMS image is 0\.0\.3\./
+          /^Warning: this CLI is 0\.0\.1 but the target CMS version is 0\.0\.3\./
         )
       );
     });
@@ -397,7 +397,7 @@ describe('runUpgrade', () => {
   });
 
   describe('CLI version warning (#522)', () => {
-    const WARN = /^Warning: this CLI is .* but the CMS image is /;
+    const WARN = /^Warning: this CLI is .* but the target CMS version is /;
 
     async function upgrade(
       flags: Parameters<typeof runUpgrade>[0]['flags'],

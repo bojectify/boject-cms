@@ -28,8 +28,8 @@ export function cliVersionWarning(
   const required = olderThanRequired(cliVersion, imageTag);
   if (required === null) return null;
   return [
-    `Warning: this CLI is ${cliVersion} but the CMS image is ${imageTag}.`,
-    `Update the CLI first:  pnpm add -g @boject/cli@${required}   (or: npx @boject/cli@${required} upgrade)`,
+    `Warning: this CLI is ${cliVersion} but the target CMS version is ${imageTag}.`,
+    `Update the CLI first:  pnpm add -g @boject/cli@${required}   (or: npx @boject/cli@${required} upgrade --to ${imageTag})`,
   ].join('\n');
 }
 

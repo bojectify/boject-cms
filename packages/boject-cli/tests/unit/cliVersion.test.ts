@@ -22,8 +22,8 @@ describe('requiredCliVersion', () => {
 describe('cliVersionWarning', () => {
   it('warns with a pinned install command when the CLI is older', () => {
     expect(cliVersionWarning('0.0.1', '0.0.3')).toBe(
-      'Warning: this CLI is 0.0.1 but the CMS image is 0.0.3.\n' +
-        'Update the CLI first:  pnpm add -g @boject/cli@0.0.3   (or: npx @boject/cli@0.0.3 upgrade)'
+      'Warning: this CLI is 0.0.1 but the target CMS version is 0.0.3.\n' +
+        'Update the CLI first:  pnpm add -g @boject/cli@0.0.3   (or: npx @boject/cli@0.0.3 upgrade --to 0.0.3)'
     );
   });
 
@@ -47,7 +47,8 @@ describe('cliVersionWarning', () => {
 
   it('pins the un-prefixed version for a v tag', () => {
     const w = cliVersionWarning('0.0.1', 'v0.0.4');
-    expect(w).toContain('the CMS image is v0.0.4.');
+    expect(w).toContain('the target CMS version is v0.0.4.');
+    expect(w).toContain('upgrade --to v0.0.4)');
     expect(w).toContain('@boject/cli@0.0.4 ');
     expect(w).not.toContain('@boject/cli@v');
   });
