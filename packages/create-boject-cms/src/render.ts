@@ -1,4 +1,5 @@
 export { renderDockerCompose } from './templates/dockerCompose.js';
+export { DOCKERIGNORE, renderDockerfile } from './templates/dockerfile.js';
 export { renderEnvFile } from './templates/envFile.js';
 export { renderPackageJson } from './templates/packageJson.js';
 export { renderReadme } from './templates/readme.js';

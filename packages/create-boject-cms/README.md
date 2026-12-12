@@ -42,8 +42,10 @@ run several projects on one machine, or to avoid a clash with another service.
 ```
 my-site/
 ├── .boject.config.json        # @boject/cli config (cms.url + schema.path)
+├── .dockerignore              # build context allow-list: only content-types/
 ├── .env                       # secrets + runtime env vars
 ├── .gitignore
+├── Dockerfile                 # deployable image: pinned CMS + content-types/
 ├── README.md                  # project-specific quickstart
 ├── content-types/
 │   └── schema.boject.json     # the chosen starter's bundle (edit + commit)
