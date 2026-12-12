@@ -1,4 +1,5 @@
 import {
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -114,6 +115,19 @@ describe('runDoctor', () => {
     expect(
       parsed.findings.map((f: { checkId: string }) => f.checkId)
     ).toContain('search-and-cache-services');
+  });
+
+  it('--json with an unreadable Dockerfile still returns parseable JSON', async () => {
+    await scaffold('0.0.3');
+    await rm(join(cwd, 'Dockerfile'));
+    await mkdir(join(cwd, 'Dockerfile'));
+    const r = await runDoctor({
+      cwd,
+      shellEnv: {},
+      flags: { json: true },
+      isGitIgnored: ignored,
+    });
+    expect(JSON.parse(r.output).tag).toBe('0.0.3');
   });
 
   it('--json shape', async () => {

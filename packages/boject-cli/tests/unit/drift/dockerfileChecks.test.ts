@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -150,12 +150,26 @@ describe('dockerfileFromTag', () => {
   it('skipped when no FROM line is ours', async () => {
     await write('Dockerfile', 'FROM node:24\n');
     expect(await dockerfileFromTag.run(await ctxFor())).toEqual({
-      skipped: "Dockerfile doesn't build FROM ghcr.io/bojectify/boject-cms",
+      skipped:
+        "Dockerfile doesn't build FROM ghcr.io/bojectify/boject-cms with a plain tag",
     });
   });
 
   it('null without a Dockerfile', async () => {
     expect(await dockerfileFromTag.run(await ctxFor())).toBeNull();
+  });
+
+  it('one finding naming both tags when two FROM lines are stale', async () => {
+    await write(
+      'Dockerfile',
+      'FROM ghcr.io/bojectify/boject-cms:0.0.1 AS a\nFROM ghcr.io/bojectify/boject-cms:0.0.2\n'
+    );
+    const out = (await dockerfileFromTag.run(await ctxFor())) as {
+      detail: string[];
+    };
+    expect(out.detail[0]).toBe(
+      'Dockerfile FROM is 0.0.1, 0.0.2, but docker-compose.yml is 0.0.3.'
+    );
   });
 
   it('skipped without compose', async () => {
@@ -164,6 +178,20 @@ describe('dockerfileFromTag', () => {
     expect(await dockerfileFromTag.run(await ctxFor())).toHaveProperty(
       'skipped'
     );
+  });
+});
+
+describe('unreadable Dockerfile', () => {
+  it.each([
+    ['deploy-dockerfile', deployDockerfile],
+    ['dockerignore-missing', dockerignoreMissing],
+    ['dockerfile-from-tag', dockerfileFromTag],
+  ])('%s is skipped', async (_id, check) => {
+    await mkdir(join(root, 'Dockerfile'));
+    const out = await check.run(await ctxFor());
+    expect(out).toEqual({
+      skipped: expect.stringMatching(/^Dockerfile unreadable: .+/),
+    });
   });
 });
 

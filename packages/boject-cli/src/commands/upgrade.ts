@@ -128,7 +128,7 @@ function fromMismatchWarnings(
 }
 
 function customisedNote(currentRef: string): string {
-  return `Dockerfile left unchanged: no FROM line uses ${imageName(currentRef)}.`;
+  return `Dockerfile left unchanged: no FROM line uses ${imageName(currentRef)} with a plain tag.`;
 }
 
 export async function runUpgrade(
@@ -162,7 +162,16 @@ export async function runUpgrade(
   if (cliWarning) params.stderr(cliWarning);
 
   // Read once: the same view drives warnings, the dry-run diff and the write.
-  const dockerfile = await readDockerfile(params.cwd);
+  // An unreadable Dockerfile never blocks the upgrade: treat it as absent.
+  let dockerfile: string | null = null;
+  try {
+    dockerfile = await readDockerfile(params.cwd);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    params.stderr(
+      `Warning: could not read Dockerfile (${message}); its FROM tag was not checked or updated.`
+    );
+  }
   const fromMatches =
     dockerfile === null ? [] : findFromLines(dockerfile, currentRef);
   const mismatches = fromMismatchWarnings(fromMatches, currentTag);

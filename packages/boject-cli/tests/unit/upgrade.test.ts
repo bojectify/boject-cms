@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -586,7 +586,7 @@ describe('Dockerfile FROM (#523)', () => {
     const { out } = await run({ to: '1.1.0' });
     expect(await readFile(dockerfilePath(), 'utf8')).toBe(content);
     expect(out).toContain(
-      `Dockerfile left unchanged: no FROM line uses ${IMG}.`
+      `Dockerfile left unchanged: no FROM line uses ${IMG} with a plain tag.`
     );
   });
 
@@ -728,5 +728,60 @@ describe('Dockerfile FROM (#523)', () => {
     vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
     const { out } = await run({ to: '1.1.0' });
     expect(out).not.toContain('Dockerfile FROM updated');
+  });
+
+  it('digest-pinned FROM is left byte-identical with the plain-tag note', async () => {
+    const content = dockerfileAt(`${IMG}@sha256:abc`);
+    await writeFile(dockerfilePath(), content);
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(await readFile(dockerfilePath(), 'utf8')).toBe(content);
+    expect(out).toContain(
+      `Dockerfile left unchanged: no FROM line uses ${IMG} with a plain tag.`
+    );
+  });
+
+  it('--dry-run with a customised Dockerfile includes the note', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt('node:24'));
+    const { message } = await run({ to: '1.1.0', dryRun: true });
+    expect(message).toContain(
+      `Dockerfile left unchanged: no FROM line uses ${IMG} with a plain tag.`
+    );
+  });
+
+  it('a customised Dockerfile does not print the updated line', async () => {
+    await writeFile(dockerfilePath(), dockerfileAt('node:24'));
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: '1.1.0' });
+    expect(out).not.toContain('Dockerfile FROM updated to');
+  });
+
+  describe('unreadable Dockerfile', () => {
+    const WARNING =
+      /^Warning: could not read Dockerfile \(.+\); its FROM tag was not checked or updated\.$/m;
+
+    beforeEach(async () => {
+      await mkdir(dockerfilePath());
+    });
+
+    it('real upgrade still succeeds, rewrites compose and warns', async () => {
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { exitCode, err, out } = await run({ to: '1.1.0' });
+      expect(exitCode).toBe(0);
+      expect(await readFile(composePath(), 'utf8')).toContain(`${IMG}:1.1.0`);
+      expect(err).toMatch(WARNING);
+      expect(out).not.toContain('Dockerfile left unchanged');
+      expect(out).not.toContain('Dockerfile FROM updated');
+    });
+
+    it('--check warns and keeps its exit code and message', async () => {
+      const { exitCode, message, err } = await run({
+        check: true,
+        to: '1.1.0',
+      });
+      expect(exitCode).toBe(1);
+      expect(message).toBe('Update available: 1.0.0 → 1.1.0');
+      expect(err).toMatch(WARNING);
+    });
   });
 });

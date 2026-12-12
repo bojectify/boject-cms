@@ -39,6 +39,13 @@ describe('findFromLines', () => {
     ]);
   });
 
+  it('tab separator and trailing whitespace still match', () => {
+    const line = 'FROM\tghcr.io/bojectify/boject-cms:0.0.3 \t';
+    expect(findFromLines(`${line}\n`, ref)).toEqual([
+      { line: 0, text: line, tag: '0.0.3' },
+    ]);
+  });
+
   it('lowercase from', () => {
     expect(findFromLines(`from ${ref}\n`, ref)).toHaveLength(1);
   });
@@ -109,6 +116,16 @@ describe('rewriteFromTags', () => {
     const before = `# FROM ${ref}\nFROM node:24 AS build\nRUN x\nFROM ${ref}\nCOPY a b\nFROM ghcr.io/bojectify/boject-cms@sha256:abc\n`;
     const after = `# FROM ${ref}\nFROM node:24 AS build\nRUN x\nFROM ghcr.io/bojectify/boject-cms:0.0.4\nCOPY a b\nFROM ghcr.io/bojectify/boject-cms@sha256:abc\n`;
     expect(rewriteFromTags(before, ref, '0.0.4')).toBe(after);
+  });
+
+  it('keeps a tab separator and trailing whitespace byte-for-byte', () => {
+    expect(
+      rewriteFromTags(
+        'FROM\tghcr.io/bojectify/boject-cms:0.0.3 \t\n',
+        ref,
+        '0.0.4'
+      )
+    ).toBe('FROM\tghcr.io/bojectify/boject-cms:0.0.4 \t\n');
   });
 
   it('keeps CRLF', () => {

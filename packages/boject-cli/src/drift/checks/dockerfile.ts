@@ -43,6 +43,21 @@ function preconditions(
   return { composeRef, imageRef: ctx.imageRef };
 }
 
+/**
+ * The Dockerfile text (null when absent), or a skip when it exists but can't
+ * be read: drift advice must never fail the command.
+ */
+async function readDockerfileOrSkip(
+  root: string
+): Promise<{ content: string | null } | { skipped: string }> {
+  try {
+    return { content: await readDockerfile(root) };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { skipped: `Dockerfile unreadable: ${message}` };
+  }
+}
+
 async function hasDockerignore(root: string): Promise<boolean> {
   try {
     await access(join(root, '.dockerignore'));
@@ -60,7 +75,9 @@ export const deployDockerfile: DriftCheck = {
   async run(ctx) {
     const pre = preconditions(ctx);
     if ('skipped' in pre) return pre;
-    if ((await readDockerfile(ctx.root)) !== null) return null;
+    const df = await readDockerfileOrSkip(ctx.root);
+    if ('skipped' in df) return df;
+    if (df.content !== null) return null;
     const snippets = [
       { file: 'Dockerfile', text: renderDockerfileSnippet(pre.imageRef) },
     ];
@@ -86,7 +103,9 @@ export const dockerignoreMissing: DriftCheck = {
   async run(ctx) {
     const pre = preconditions(ctx);
     if ('skipped' in pre) return pre;
-    if ((await readDockerfile(ctx.root)) === null) return null;
+    const df = await readDockerfileOrSkip(ctx.root);
+    if ('skipped' in df) return df;
+    if (df.content === null) return null;
     if (await hasDockerignore(ctx.root)) return null;
     return {
       title: 'No .dockerignore next to your Dockerfile',
@@ -105,12 +124,14 @@ export const dockerfileFromTag: DriftCheck = {
     const pre = preconditions(ctx);
     if ('skipped' in pre) return pre;
     const { composeRef, imageRef } = pre;
-    const content = await readDockerfile(ctx.root);
+    const df = await readDockerfileOrSkip(ctx.root);
+    if ('skipped' in df) return df;
+    const content = df.content;
     if (content === null) return null;
     const lines = findFromLines(content, composeRef);
     if (lines.length === 0) {
       return {
-        skipped: `Dockerfile doesn't build FROM ${imageName(composeRef)}`,
+        skipped: `Dockerfile doesn't build FROM ${imageName(composeRef)} with a plain tag`,
       };
     }
     const composeTag = composeRef.slice(imageName(composeRef).length + 1);
