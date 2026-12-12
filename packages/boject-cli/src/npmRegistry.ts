@@ -21,6 +21,8 @@ export async function cliVersionOnNpm(
     const res = await fetchImpl(url, {
       signal: AbortSignal.timeout(timeoutMs),
     });
+    // Release the connection; the body is never read.
+    void res.body?.cancel().catch(() => {});
     if (res.status === 200) return { available: true };
     return { available: false, reason: `HTTP ${res.status}` };
   } catch (err) {

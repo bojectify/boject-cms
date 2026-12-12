@@ -53,7 +53,7 @@ export function findPins(file: PinFileName, content: string): string[] {
 
 /** Set the version of every pin token anywhere in the text. */
 export function rewritePins(content: string, version: string): string {
-  return content.replace(PIN_TOKEN, `@boject/cli@${version}`);
+  return content.replace(PIN_TOKEN, () => `@boject/cli@${version}`);
 }
 
 export interface PinFile {

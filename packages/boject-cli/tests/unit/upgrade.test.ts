@@ -24,9 +24,11 @@ vi.mock('../../src/dockerfile.js', async () => {
   };
 });
 
-vi.mock('../../src/npmRegistry.js', () => ({
-  cliVersionOnNpm: vi.fn(),
-}));
+vi.mock('../../src/npmRegistry.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../src/npmRegistry.js')>();
+  return { ...actual, cliVersionOnNpm: vi.fn() };
+});
 
 vi.mock('../../src/cliPin.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/cliPin.js')>();
@@ -896,6 +898,25 @@ describe('CLI pin (#555)', () => {
       expect(await readFile(composePath(), 'utf8')).toContain(`${IMG}:0.0.4`);
     });
 
+    it('leaves out pins already at the target from the old list', async () => {
+      await setup({ mcp: mcpAt('0.0.4') });
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { err } = await run({ to: '0.0.4' });
+      expect(err).toContain('CLI pin left at 0.0.3.');
+    });
+
+    it('leaves out a target pin sharing a file with a stale one', async () => {
+      await setup({
+        pkg: pkgAt('0.0.3').replace(
+          '"upgrade"',
+          '"doctor": "pnpm dlx @boject/cli@0.0.4 doctor",\n    "upgrade"'
+        ),
+      });
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { err } = await run({ to: '0.0.4' });
+      expect(err).toContain('CLI pin left at 0.0.3.');
+    });
+
     it('dry run carries the warning instead of the diff', async () => {
       await setup();
       const { message } = await run({ to: '0.0.4', dryRun: true });
@@ -910,6 +931,7 @@ describe('CLI pin (#555)', () => {
     const { out } = await run({ to: 'dev' });
     expect(cliVersionOnNpm).not.toHaveBeenCalled();
     expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+    expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.3'));
     expect(out).toContain(
       'CLI pin left unchanged: dev is not a release version.'
     );
@@ -959,6 +981,25 @@ describe('CLI pin (#555)', () => {
     expect(cliPinModule.writePinFile).not.toHaveBeenCalled();
     expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
     expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.3'));
+  });
+
+  describe('non-official compose image', () => {
+    const OTHER = 'registry.example.com/acme/site:1.3.0';
+
+    it('"Already on" prints no pin warning or Set it to', async () => {
+      await setup({ image: OTHER, pkg: pkgAt('0.0.2') });
+      const { err, message } = await run({ to: '1.3.0' });
+      expect(message).toBe('Already on 1.3.0');
+      expect(err).not.toContain('pins @boject/cli@');
+      expect(err).not.toContain('Set it to: @boject/cli@');
+    });
+
+    it('--check prints no pin warning or Set it to', async () => {
+      await setup({ image: OTHER, pkg: pkgAt('0.0.2') });
+      const { err } = await run({ check: true, to: '1.4.0' });
+      expect(err).not.toContain('pins @boject/cli@');
+      expect(err).not.toContain('Set it to: @boject/cli@');
+    });
   });
 
   it('--to v0.0.4: no npm call, no change, says why', async () => {

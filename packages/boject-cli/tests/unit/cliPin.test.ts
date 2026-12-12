@@ -92,6 +92,8 @@ describe('findPins', () => {
 });
 
 describe('rewritePins', () => {
+  // The `description` text is bumped on purpose: rewrite is whole-text, and
+  // findPins alone decides whether a file is touched.
   it('replaces only pin versions, preserving all other bytes', () => {
     const input = JSON.stringify(pkg, null, 4).replace(/\n/g, '\r\n');
     const expected = input
@@ -104,6 +106,12 @@ describe('rewritePins', () => {
     expect(out).toContain('@boject/cli@^0.0.3');
     expect(out).toContain('"npx @boject/cli"');
     expect(out).toContain('\r\n');
+  });
+
+  it('writes the version literally, with no $ expansion', () => {
+    expect(rewritePins('@boject/cli@0.0.3', '1.0.0-a$&b')).toBe(
+      '@boject/cli@1.0.0-a$&b'
+    );
   });
 
   it('does not match a partial longer version', () => {

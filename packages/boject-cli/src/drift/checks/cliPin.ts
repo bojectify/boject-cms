@@ -19,7 +19,9 @@ function tagOf(ref: string): string {
 }
 
 function notRelease(tag: string): { skipped: string } {
-  return { skipped: `compose image tag ${tag} is not a release version` };
+  return {
+    skipped: `image tag ${tag === '' ? '(none)' : tag} is not a release version`,
+  };
 }
 
 /** The compose ref when the project's CLI pin is ours to advise on. */
@@ -105,14 +107,19 @@ export const cliPinVersion: DriftCheck = {
       files.push(read.pinFile);
     }
     const detail = files
-      .filter((f) => f.pins.some((p) => p !== composeTag))
+      .map((f) => ({
+        file: f.file,
+        stale: f.pins.filter((p) => p !== composeTag),
+      }))
+      .filter((f) => f.stale.length > 0)
       .map(
         (f) =>
-          `${f.file} pins @boject/cli@${f.pins.join(', @boject/cli@')}, but docker-compose.yml is ${composeTag}.`
+          `${f.file} pins @boject/cli@${f.stale.join(', @boject/cli@')}, but docker-compose.yml is ${composeTag}.`
       );
     if (detail.length === 0) return null;
     detail.push(
-      '`boject upgrade` moves these pins together with the image tag.'
+      'The next `boject upgrade` moves the pins along with the image.',
+      `Set it to @boject/cli@${composeTag} to match now.`
     );
     return {
       title: "CLI pin doesn't match docker-compose.yml",

@@ -302,7 +302,9 @@ export async function runUpgrade(
   const pinUnavailableWarning =
     pinLookup && !pinLookup.available
       ? `Warning: @boject/cli@${targetTag} isn't available on npm (${pinLookup.reason}); CLI pin left at ${[
-          ...new Set(stalePinFiles.flatMap((f) => f.pins)),
+          ...new Set(
+            stalePinFiles.flatMap((f) => f.pins.filter((p) => p !== targetTag))
+          ),
         ].join(', ')}. Set it by hand once it's published.`
       : null;
 
