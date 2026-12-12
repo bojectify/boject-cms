@@ -58,7 +58,7 @@ export async function runSchemaValidate(
     params.stderr('✗ Bundle invalid');
     for (const issue of result.issues) {
       params.stderr(
-        issue.kind === 'plan'
+        issue.code
           ? `  - ${issue.code} at ${issue.path}: ${issue.message}`
           : `  - ${issue.path}: ${issue.message}`
       );

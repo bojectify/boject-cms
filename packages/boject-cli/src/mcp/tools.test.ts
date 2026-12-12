@@ -63,4 +63,44 @@ describe('validate_schema tool', () => {
     await client.close();
     await server.close();
   });
+
+  it('returns RESERVED_IDENTIFIER for a reserved field name', async () => {
+    const { client, server } = await connect();
+    const [type] = validBundle.contentTypes;
+    const schema = {
+      ...validBundle,
+      contentTypes: [
+        {
+          ...type,
+          fields: [
+            ...type.fields,
+            {
+              id: null,
+              identifier: 'status',
+              name: 'Status',
+              type: 'TEXT',
+              required: false,
+              order: 1,
+              options: null,
+            },
+          ],
+        },
+      ],
+    };
+    const r = await client.callTool({
+      name: 'validate_schema',
+      arguments: { schema },
+    });
+    const structured = r.structuredContent as {
+      issues: { path: string; code?: string }[];
+    };
+    expect(structured.issues).toContainEqual(
+      expect.objectContaining({
+        path: 'contentTypes[0].fields[1].identifier',
+        code: 'RESERVED_IDENTIFIER',
+      })
+    );
+    await client.close();
+    await server.close();
+  });
 });

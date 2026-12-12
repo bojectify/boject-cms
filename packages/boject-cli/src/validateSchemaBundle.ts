@@ -31,7 +31,12 @@ export function validateSchemaBundle(input: unknown): SchemaValidation {
 
   const shape = validateBundle(input);
   for (const e of shape.errors) {
-    issues.push({ path: e.path, message: e.message, kind: 'shape' });
+    issues.push({
+      path: e.path,
+      message: e.message,
+      kind: 'shape',
+      ...(e.code ? { code: e.code } : {}),
+    });
   }
 
   if (shape.ok) {

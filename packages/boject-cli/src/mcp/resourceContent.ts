@@ -59,5 +59,6 @@ export const IDENTIFIER_RULES_DOC = `# Identifier rules
 
 - **Content-type identifiers** must be PascalCase: \`/^[A-Z][a-zA-Z0-9]*$/\` (e.g. \`Article\`, \`BlogPost\`). Immutable once created.
 - **Field identifiers** must be camelCase: \`/^[a-z][a-zA-Z0-9]*$/\` (e.g. \`title\`, \`featuredImage\`). Unique within their content type.
+- Field identifiers must not be reserved (they collide with built-in entry fields): \`id\`, \`entryKey\`, \`contentType\`, \`status\`, \`publishedAt\`, \`createdAt\`, \`updatedAt\`.
 - \`name\` is the free-text human label; \`identifier\` is the machine key.
-- Casing is enforced server-side at \`schema apply\`; produce correct identifiers up front (the offline \`validate_schema\` tool checks shape and cross-references but not casing).`;
+- Casing and reserved names are enforced at \`schema apply\` and by the offline \`validate_schema\` tool (issue codes \`IDENTIFIER_CASE\`, \`RESERVED_IDENTIFIER\`); produce correct identifiers up front.`;
