@@ -428,7 +428,16 @@ describe('runUpgrade', () => {
       expect(exitCode).toBe(0);
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain('@boject/cli@1.1.0 ');
-      expect(message).not.toContain('Note:');
+      expect(message).toBe(
+        'Upgraded 1.0.0 → 1.1.0.\n' +
+          'Reminder: this CLI (1.0.0) is older than the CMS (1.1.0). Update it with: pnpm add -g @boject/cli@1.1.0'
+      );
+    });
+
+    it('a successful upgrade with an up-to-date CLI has no reminder', async () => {
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { message } = await upgrade({ to: '1.1.0' }, '1.1.0');
+      expect(message).toBe('Upgraded 1.0.0 → 1.1.0.');
     });
 
     it('no warning when the CLI matches the target', async () => {
@@ -437,11 +446,21 @@ describe('runUpgrade', () => {
       expect(warnings).toEqual([]);
     });
 
-    it('compares against --to, not the newest tag', async () => {
-      vi.mocked(listTags).mockResolvedValue(['1.0.0', '1.1.0', '2.0.0']);
+    it('without --to: no warning when the CLI matches the discovered tag', async () => {
+      vi.mocked(listTags).mockResolvedValueOnce(['1.0.0', '1.1.0', 'latest']);
       vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
-      const { warnings } = await upgrade({ to: '1.1.0' }, '1.1.0');
+      const { warnings } = await upgrade({}, '1.1.0');
+      expect(vi.mocked(listTags)).toHaveBeenCalledOnce();
       expect(warnings).toEqual([]);
+    });
+
+    it('without --to: warns against the discovered tag when the CLI is older', async () => {
+      vi.mocked(listTags).mockResolvedValueOnce(['1.0.0', '1.1.0', 'latest']);
+      vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+      const { warnings } = await upgrade({}, '1.0.0');
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('the target CMS version is 1.1.0.');
+      expect(warnings[0]).toContain('@boject/cli@1.1.0 ');
     });
 
     it('--check: warning on stderr only, stdout and exit code unchanged', async () => {

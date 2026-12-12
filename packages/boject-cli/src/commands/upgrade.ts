@@ -1,6 +1,10 @@
 import { join } from 'node:path';
 import semver from 'semver';
-import { cliVersionNote, cliVersionWarning } from '../cliVersion.js';
+import {
+  cliVersionNote,
+  cliVersionReminder,
+  cliVersionWarning,
+} from '../cliVersion.js';
 import { readComposeImage, writeComposeImage } from '../compose.js';
 import { loadProjectConfig } from '../config.js';
 import { pollHealth } from '../health.js';
@@ -240,5 +244,12 @@ export async function runUpgrade(
       ].join('\n'),
     };
   }
-  return { exitCode: 0, message: `Upgraded ${currentTag} → ${targetTag}.` };
+  const reminder = cliVersionReminder(cliVersion, targetTag);
+  return {
+    exitCode: 0,
+    message: [
+      `Upgraded ${currentTag} → ${targetTag}.`,
+      ...(reminder ? [reminder] : []),
+    ].join('\n'),
+  };
 }
