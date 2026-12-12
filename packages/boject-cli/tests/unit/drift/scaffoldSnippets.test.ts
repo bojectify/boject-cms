@@ -4,8 +4,8 @@ import {
   renderDockerfile,
 } from '../../../../create-boject-cms/src/templates/dockerfile.js';
 import { renderPackageJson } from '../../../../create-boject-cms/src/templates/packageJson.js';
-import { detectPackageManager } from '../../../src/packageManager.js';
 import { renderDockerCompose } from '../../../../create-boject-cms/src/templates/dockerCompose.js';
+import { detectPackageManager } from '../../../src/packageManager.js';
 import {
   CMS_DEPENDS_ON_LINES,
   MEILI_VOLUME_LINE,
