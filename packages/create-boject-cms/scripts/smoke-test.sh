@@ -11,6 +11,11 @@ set -euo pipefail
 #   - runs the extra-key command printed in the generated .env and checks the
 #     key authenticates GET /api/schema/export (#506)
 #   - restarts cms and checks there is still exactly one bootstrap key (#510)
+#   - builds the GENERATED Dockerfile (`docker build` on the scaffold) and asserts
+#     the schema is baked in: content-types/ is owned by cms, BOJECT_SCHEMA_DIR
+#     is /app/content-types, the baked schema matches the project's, and the
+#     .dockerignore keeps secrets (a sentinel .env.smoke, .env) out of the
+#     image (#523)
 #   - tears everything down on exit
 #
 # This is the gate the unit/e2e content-assertions can't provide: it proves the
@@ -34,6 +39,7 @@ cleanup() {
   if [[ -d "$SITE_DIR" ]]; then
     (cd "$SITE_DIR" && docker compose -p "$PROJECT_NAME" down -v >/dev/null 2>&1) || true
   fi
+  docker rmi -f "$PROJECT_NAME-deploy" >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -54,6 +60,43 @@ node "$REPO_ROOT/packages/create-boject-cms/dist/index.js" \
   --starter web-base \
   --image "$IMAGE_TAG" \
   --port "$HOST_PORT"
+
+# Build the generated Dockerfile (#523): the schema must be baked into the image
+# and the .dockerignore must keep secrets out of the build context. The sentinel
+# is a would-be secret next to .env; neither may end up in the image.
+echo "[scaffold-smoke] docker build of the generated Dockerfile"
+echo "SMOKE_SENTINEL=1" > "$SITE_DIR/.env.smoke"
+docker build -q -t "$PROJECT_NAME-deploy" "$SITE_DIR" >/dev/null
+DEPLOY_CHECK=$(docker run --rm --entrypoint sh "$PROJECT_NAME-deploy" -c '
+  echo "owner=$(stat -c %U /app/content-types/schema.boject.json)"
+  echo "schemaDir=$BOJECT_SCHEMA_DIR"
+  for f in /app/.env.smoke /app/content-types/.env.smoke /app/.env; do
+    [ -e "$f" ] && echo "leaked=$f"
+  done
+  true
+')
+if ! grep -qx 'owner=cms' <<<"$DEPLOY_CHECK"; then
+  echo "[scaffold-smoke] FAIL: baked schema is not owned by cms:"
+  echo "$DEPLOY_CHECK"
+  exit 1
+fi
+if ! grep -qx 'schemaDir=/app/content-types' <<<"$DEPLOY_CHECK"; then
+  echo "[scaffold-smoke] FAIL: BOJECT_SCHEMA_DIR is not /app/content-types:"
+  echo "$DEPLOY_CHECK"
+  exit 1
+fi
+if grep -q '^leaked=' <<<"$DEPLOY_CHECK"; then
+  echo "[scaffold-smoke] FAIL: secrets leaked into the image:"
+  grep '^leaked=' <<<"$DEPLOY_CHECK"
+  exit 1
+fi
+docker run --rm --entrypoint cat "$PROJECT_NAME-deploy" \
+  /app/content-types/schema.boject.json > "$WORK_DIR/baked-schema.json"
+if ! cmp -s "$WORK_DIR/baked-schema.json" "$SITE_DIR/content-types/schema.boject.json"; then
+  echo "[scaffold-smoke] FAIL: baked schema differs from the project's content-types/schema.boject.json"
+  exit 1
+fi
+echo "[scaffold-smoke] Dockerfile build OK (schema baked, owned by cms, secrets excluded)"
 
 echo "[scaffold-smoke] docker compose up -d (cms + db + meilisearch + redis)"
 (cd "$SITE_DIR" && docker compose -p "$PROJECT_NAME" up -d)
