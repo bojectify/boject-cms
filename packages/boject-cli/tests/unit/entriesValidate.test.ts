@@ -47,6 +47,39 @@ describe('runEntriesValidate', () => {
     expect(lines.some((l) => /invalid|version/i.test(l))).toBe(true);
   });
 
+  it('exits 1 for an entry with two PUBLISHED versions (two-slot rule)', async () => {
+    const path = join(workDir, 'entries.boject.json');
+    const version = {
+      status: 'PUBLISHED',
+      data: {},
+      publishedAt: null,
+    };
+    await writeFile(
+      path,
+      JSON.stringify({
+        version: 2,
+        exportedAt: '2026-05-01T00:00:00.000Z',
+        portable: false,
+        entries: [
+          {
+            id: null,
+            contentTypeId: null,
+            contentTypeIdentifier: 'Page',
+            entryTitle: 'Hello',
+            entryKey: 'hello',
+            slug: null,
+            versions: [version, version],
+          },
+        ],
+      })
+    );
+    const r = await runEntriesValidate({ path, stdout, stderr });
+    expect(r.exitCode).toBe(1);
+    expect(
+      lines.some((l) => /at most one PUBLISHED version per entry/.test(l))
+    ).toBe(true);
+  });
+
   it('exits 1 for an unreadable / missing file', async () => {
     const path = join(workDir, 'does-not-exist.json');
     const r = await runEntriesValidate({ path, stdout, stderr });

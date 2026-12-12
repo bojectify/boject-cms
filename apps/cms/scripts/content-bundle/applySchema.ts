@@ -173,8 +173,8 @@ export async function applySchema(
   // field REST API reject these too, so the import path enforces them here.
   // Identifier casing + reserved names are enforced by validateBundle (#451).
   const fieldErrors: BundleValidationError[] = [];
-  for (const ct of bundle.contentTypes ?? []) {
-    for (const field of ct.fields) {
+  (bundle.contentTypes ?? []).forEach((ct, i) => {
+    ct.fields.forEach((field, j) => {
       const message = checkFieldDefault(
         field.type,
         field.options,
@@ -182,12 +182,12 @@ export async function applySchema(
       );
       if (message) {
         fieldErrors.push({
-          path: `contentTypes.${ct.identifier}.fields.${field.identifier}`,
+          path: `contentTypes[${i}].fields[${j}].options`,
           message,
         });
       }
-    }
-  }
+    });
+  });
   if (fieldErrors.length > 0) {
     throw new SchemaApplyValidationError(fieldErrors);
   }
