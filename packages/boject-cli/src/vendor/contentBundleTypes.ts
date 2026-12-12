@@ -1,14 +1,15 @@
 // VENDORED from apps/cms/scripts/content-bundle/types.ts.
 // The CLI is published standalone and cannot import from apps/cms/.
-// Keep this file in sync when the canonical version changes.
+// Mirror body changes from the canonical: tests/unit/vendorParity.test.ts
+// compares the two with imports and this leading comment ignored.
 //
 // This is a PARTIAL vendor by design — the canonical defines additional
 // types (`OnConflict`, `EntryImportPlan`, `EntryImportSummary`,
 // `EntryImportPlanResult`) used by the importer's planner that the CLI
 // does not consume. Do not add them here unless the CLI starts needing
-// them. The drift test (`tests/unit/vendorDrift.test.ts`) intentionally
-// omits this pair because a byte-identical check would fail on the
-// import-source rewrites and the missing types.
+// them. The parity test (`tests/unit/vendorParity.test.ts`) covers this
+// pair, listing the canonical-only import-plan types and the Prisma
+// enum-type renames as named allowances.
 //
 // Types that MUST stay structurally in sync with the canonical:
 //   BundleFieldOptions, BundleField, BundleContentType,

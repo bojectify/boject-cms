@@ -65,6 +65,10 @@ const PAIRS: Array<{ canonical: string; vendored: string }> = [
     canonical: 'apps/cms/utils/reservedFieldIdentifiers.ts',
     vendored: 'packages/boject-cli/src/vendor/reservedFieldIdentifiers.ts',
   },
+  {
+    canonical: 'apps/cms/utils/jsonFieldValue.ts',
+    vendored: 'packages/boject-cli/src/vendor/jsonFieldValue.ts',
+  },
 ];
 
 describe('vendored files are byte-identical to canonicals', () => {
