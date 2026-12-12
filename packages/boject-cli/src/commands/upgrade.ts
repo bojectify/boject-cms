@@ -223,7 +223,11 @@ export async function runUpgrade(
       }
     }
   }
-  const pinMismatches = pinMismatchWarnings(pinFiles, currentTag);
+  // A non-release compose tag (latest, dev) is no pin to compare against.
+  const pinMismatches =
+    semver.valid(currentTag) === currentTag
+      ? pinMismatchWarnings(pinFiles, currentTag)
+      : [];
 
   if (currentTag === targetTag) {
     for (const w of mismatches) params.stderr(w);
@@ -286,7 +290,7 @@ export async function runUpgrade(
   const stalePinFiles = pinFiles.filter((f) =>
     f.pins.some((pin) => pin !== targetTag)
   );
-  const releaseTarget = semver.valid(targetTag) !== null;
+  const releaseTarget = semver.valid(targetTag) === targetTag;
   const nonReleaseNote =
     stalePinFiles.length > 0 && !releaseTarget
       ? `CLI pin left unchanged: ${targetTag} is not a release version.`

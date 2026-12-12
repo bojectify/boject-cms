@@ -949,6 +949,30 @@ describe('CLI pin (#555)', () => {
     expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.2'));
   });
 
+  it('official :latest compose, Already on: no pin warning, nothing written', async () => {
+    await setup({ image: `${IMG}:latest` });
+    const { err, message } = await run({ to: 'latest' });
+    expect(message).toBe('Already on latest');
+    expect(err).not.toContain('pins @boject/cli@');
+    expect(err).not.toContain('Set it to: @boject/cli@');
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(cliPinModule.writePinFile).not.toHaveBeenCalled();
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+    expect(await readFile(mcpPath(), 'utf8')).toBe(mcpAt('0.0.3'));
+  });
+
+  it('--to v0.0.4: no npm call, no change, says why', async () => {
+    await setup();
+    vi.mocked(pollHealth).mockResolvedValueOnce(undefined);
+    const { out } = await run({ to: 'v0.0.4' });
+    expect(cliVersionOnNpm).not.toHaveBeenCalled();
+    expect(cliPinModule.writePinFile).not.toHaveBeenCalled();
+    expect(await readFile(pkgPath(), 'utf8')).toBe(pkgAt('0.0.3'));
+    expect(out).toContain(
+      'CLI pin left unchanged: v0.0.4 is not a release version.'
+    );
+  });
+
   it('--check warns about a stale pin without "Set it to"', async () => {
     await setup({ pkg: pkgAt('0.0.2') });
     const { err, exitCode } = await run({ check: true, to: '0.0.4' });
