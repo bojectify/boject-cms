@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cliVersionNote,
+  cliVersionReminder,
   cliVersionWarning,
   requiredCliVersion,
 } from '../../src/cliVersion.js';
@@ -61,11 +62,31 @@ describe('cliVersionWarning', () => {
 describe('cliVersionNote', () => {
   it('names both versions and the pinned install when the CLI is older', () => {
     expect(cliVersionNote('0.0.1', '0.0.3')).toBe(
-      'Note: this CLI (0.0.1) is older than the CMS (0.0.3), a common cause of this failure. Update it with: pnpm add -g @boject/cli@0.0.3'
+      'Note: this CLI (0.0.1) is older than the CMS (0.0.3); an outdated CLI is a common cause of this failure. Update it with: pnpm add -g @boject/cli@0.0.3'
     );
   });
 
   it('is null when the CLI is not older', () => {
     expect(cliVersionNote('0.0.3', '0.0.3')).toBeNull();
+  });
+});
+
+describe('cliVersionReminder', () => {
+  it('gives the pinned install command when the CLI is older', () => {
+    expect(cliVersionReminder('0.0.1', '0.0.3')).toBe(
+      'Reminder: this CLI (0.0.1) is older than the CMS (0.0.3). Update it with: pnpm add -g @boject/cli@0.0.3'
+    );
+  });
+
+  it('is null when the CLI is not older', () => {
+    expect(cliVersionReminder('0.0.3', '0.0.3')).toBeNull();
+  });
+});
+
+describe('a CLI version that is not valid semver', () => {
+  it('never warns rather than throwing', () => {
+    expect(cliVersionWarning('dev', '0.0.4')).toBeNull();
+    expect(cliVersionNote('dev', '0.0.4')).toBeNull();
+    expect(cliVersionReminder('dev', '0.0.4')).toBeNull();
   });
 });

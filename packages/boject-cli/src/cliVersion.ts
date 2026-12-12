@@ -17,7 +17,10 @@ function olderThanRequired(
   imageTag: string
 ): string | null {
   const required = requiredCliVersion(imageTag);
-  return required !== null && semver.lt(cliVersion, required) ? required : null;
+  // A CLI version semver can't parse (a hand edit, a dev-build stamp) must not
+  // throw: the check warns, it never blocks the upgrade.
+  if (required === null || semver.valid(cliVersion) === null) return null;
+  return semver.lt(cliVersion, required) ? required : null;
 }
 
 /** Warning printed before an upgrade when the CLI is older than the image. */
@@ -40,5 +43,15 @@ export function cliVersionNote(
 ): string | null {
   const required = olderThanRequired(cliVersion, imageTag);
   if (required === null) return null;
-  return `Note: this CLI (${cliVersion}) is older than the CMS (${imageTag}), a common cause of this failure. Update it with: pnpm add -g @boject/cli@${required}`;
+  return `Note: this CLI (${cliVersion}) is older than the CMS (${imageTag}); an outdated CLI is a common cause of this failure. Update it with: pnpm add -g @boject/cli@${required}`;
+}
+
+/** One-line reminder ending a successful upgrade, where the warning has scrolled away. */
+export function cliVersionReminder(
+  cliVersion: string,
+  imageTag: string
+): string | null {
+  const required = olderThanRequired(cliVersion, imageTag);
+  if (required === null) return null;
+  return `Reminder: this CLI (${cliVersion}) is older than the CMS (${imageTag}). Update it with: pnpm add -g @boject/cli@${required}`;
 }

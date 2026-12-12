@@ -59,7 +59,7 @@ Upgrade the CMS image tag in the current directory's `docker-compose.yml`, pull 
 
 The health check polls `<cms.url>/api/health`, using `cms.url` from `.boject.config.json` (or `--url`). Without a config file it uses `http://localhost:4000`. If the stack restarts but the check doesn't pass within 2 minutes, the command exits 1 and says the image was already swapped.
 
-If the CLI is older than the version you're upgrading to, `upgrade` prints a warning with the exact command to update it, such as `pnpm add -g @boject/cli@0.0.4`. The warning doesn't block the upgrade. Install that exact version rather than `@latest`: pnpm's minimum release age can resolve `@latest` to an older release for up to a day after a new one is published. The warning also appears with `--check` and `--dry-run`, and is repeated if the health check fails.
+If the CLI is older than the version you're upgrading to, `upgrade` prints a warning with the exact command to update it, such as `pnpm add -g @boject/cli@0.0.4`. The warning doesn't block the upgrade. Install that exact version rather than `@latest`: pnpm's minimum release age can resolve `@latest` to an older release for up to a day after a new one is published. The warning also appears with `--check` and `--dry-run`, and is repeated at the end of the upgrade, whether the health check passes or fails.
 
 ```bash
 boject upgrade                 # latest semver tag from the registry
