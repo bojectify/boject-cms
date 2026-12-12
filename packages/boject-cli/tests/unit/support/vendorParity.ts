@@ -1,16 +1,20 @@
 // Test support for vendorParity.test.ts: compares a hand-synced vendored file
 // with its canonical original, ignoring only what legitimately differs
-// between the two packages (import statements, the leading comment block,
-// blank-line runs). Known body differences are declared per pair as named
-// allowances; an allowance that no longer matches its file is itself a
-// failure, so stale exceptions can't pile up.
+// between the two packages: import statements, the header comment, `//`
+// comments between the imports and the first code line, and blank-line runs.
+// Known body differences are declared per pair as named allowances; an
+// allowance that no longer matches its file is itself a failure, so stale
+// exceptions can't pile up.
 
 export interface ParityAllowances {
-  /** Whole-identifier renames applied to the canonical side. */
+  /**
+   * Whole-identifier renames applied to the canonical side. They apply
+   * everywhere, string literals and comments included.
+   */
   replace?: ReadonlyArray<readonly [from: string, to: string]>;
-  /** Exact text blocks only the vendored file carries. */
+  /** Exact text blocks only the vendored file carries; every occurrence is removed. */
   vendoredOnly?: readonly string[];
-  /** Exact text blocks only the canonical file carries. */
+  /** Exact text blocks only the canonical file carries; every occurrence is removed. */
   canonicalOnly?: readonly string[];
 }
 
@@ -27,26 +31,36 @@ const IMPORT_STATEMENT =
 
 const CONTEXT_LINES = 3;
 
-export function normaliseSource(text: string): string {
-  let rest = text.replace(/\r\n/g, '\n').replace(IMPORT_STATEMENT, '');
-
-  // Drop every comment (and blank line) before the first code line.
+// Drop comments (and blank lines) at the start of `text`. With
+// `keepDocComments`, stop at a `/* … */` block instead of dropping it.
+function dropLeadingComments(text: string, keepDocComments: boolean): string {
+  let rest = text;
   for (;;) {
     const trimmed = rest.replace(/^\s+/, '');
     if (trimmed.startsWith('//')) {
       const eol = trimmed.indexOf('\n');
       rest = eol === -1 ? '' : trimmed.slice(eol + 1);
-    } else if (trimmed.startsWith('/*')) {
+    } else if (trimmed.startsWith('/*') && !keepDocComments) {
       const end = trimmed.indexOf('*/');
       rest = end === -1 ? '' : trimmed.slice(end + 2);
     } else {
-      rest = trimmed;
-      break;
+      return trimmed;
     }
   }
+}
 
+// The part of a file that is compared: line endings normalised, the header
+// comment at the top dropped, every import removed, then any `//` comment
+// between the imports and the first code line dropped. A `/** … */` doc
+// comment there is kept, because it documents the first declaration.
+function body(text: string): string {
+  const header = dropLeadingComments(text.replace(/\r\n/g, '\n'), false);
+  return dropLeadingComments(header.replace(IMPORT_STATEMENT, ''), true);
+}
+
+export function normaliseSource(text: string): string {
   const lines: string[] = [];
-  for (const line of rest.split('\n')) {
+  for (const line of body(text).split('\n')) {
     const blank = line.trim() === '';
     if (blank && (lines.length === 0 || lines[lines.length - 1] === '')) {
       continue;
@@ -124,7 +138,15 @@ export function compareVendored(input: {
   allowances?: ParityAllowances;
 }): ParityResult {
   const allowances = input.allowances ?? {};
-  const stale = staleAllowances(input.canonical, input.vendored, allowances);
+  const canonicalText = input.canonical.replace(/\r\n/g, '\n');
+  const vendoredText = input.vendored.replace(/\r\n/g, '\n');
+  // Judged against the compared body, so an allowance that only matches an
+  // import line or the header comment counts as stale.
+  const stale = staleAllowances(
+    body(canonicalText),
+    body(vendoredText),
+    allowances
+  );
   if (stale.length > 0) {
     return {
       ok: false,
@@ -134,8 +156,8 @@ export function compareVendored(input: {
     };
   }
 
-  let canonical = input.canonical;
-  let vendored = input.vendored;
+  let canonical = canonicalText;
+  let vendored = vendoredText;
   for (const block of allowances.canonicalOnly ?? []) {
     canonical = canonical.split(block).join('');
   }
@@ -154,7 +176,7 @@ export function compareVendored(input: {
     ok: false,
     reason: [
       `${input.vendoredPath} has drifted from ${input.canonicalPath} ` +
-        '(imports and the leading comment are ignored).',
+        '(imports and the header comment are ignored).',
       describeFirstDifference(a, b),
       'To fix: mirror the change into the other file, or add a named allowance in ' +
         'tests/unit/vendorParity.test.ts if the difference is intentional.',

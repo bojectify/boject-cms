@@ -45,6 +45,14 @@ describe('normaliseSource', () => {
     );
   });
 
+  it('keeps a /** */ doc comment between the imports and the first code line', () => {
+    const src =
+      "import type { T } from '#prisma';\n\n/** Snapshot doc. */\nexport type S = T;";
+    expect(normaliseSource(src)).toBe(
+      '/** Snapshot doc. */\nexport type S = T;'
+    );
+  });
+
   it('strips a comment block that sits between an import and the first code line', () => {
     const src =
       "import type { T } from '#prisma';\n\n// Coupling rule: …\n// more\nexport const V = 2;";
@@ -204,5 +212,43 @@ describe('compareVendored', () => {
     if (result.ok) return;
     expect(result.reason).toContain('stale allowance');
     expect(result.reason).toContain('FieldType');
+  });
+});
+
+describe('compareVendored: line endings and stale allowances', () => {
+  const block = 'function helper(): number {\n  return 1;\n}';
+
+  it('matches allowance blocks against a CRLF checkout', () => {
+    const result = compareVendored({
+      ...paths,
+      canonical: 'const a = 1;\r\n',
+      vendored: `${block}\n\nconst a = 1;\n`.replace(/\n/g, '\r\n'),
+      allowances: { vendoredOnly: [block] },
+    });
+    expect(result).toEqual({ ok: true });
+  });
+
+  it('flags a replace whose identifier survives only in an import line', () => {
+    const result = compareVendored({
+      ...paths,
+      canonical: "import type { FieldType } from '#prisma';\nlet s: string;",
+      vendored: 'let s: string;',
+      allowances: { replace: [['FieldType', 'FieldTypeName']] },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toContain('stale allowance');
+  });
+
+  it('flags a vendoredOnly block that matches only inside the header comment', () => {
+    const result = compareVendored({
+      ...paths,
+      canonical: 'const a = 1;',
+      vendored: '// const legacy = 0;\nconst a = 1;',
+      allowances: { vendoredOnly: ['const legacy = 0;'] },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toContain('stale allowance');
   });
 });

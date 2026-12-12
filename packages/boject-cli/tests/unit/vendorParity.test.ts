@@ -102,7 +102,8 @@ describe('hand-synced vendored files match canonicals (imports ignored)', () => 
         vendored,
         allowances: pair.allowances,
       });
-      expect(result).toEqual({ ok: true });
+      // An empty string means a match; otherwise the reason prints as text.
+      expect(result.ok ? '' : result.reason).toBe('');
     });
   }
 });
