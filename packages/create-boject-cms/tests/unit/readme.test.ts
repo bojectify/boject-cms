@@ -326,6 +326,29 @@ describe('renderReadme uses the detected runner (#555)', () => {
       expect(out).not.toMatch(/no local `?@boject\/cli`? dependency/);
     });
 
+    it('explains the pinned boject script where the CLI is introduced', () => {
+      const at = out.indexOf('`boject` script');
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(at).toBeLessThan(out.indexOf('## Explore the GraphQL API'));
+      const near = out.slice(at - 200, at + 400);
+      expect(near).toContain('package.json');
+      expect(near).toContain('pins the CLI version');
+      expect(near).toContain('`pnpm run upgrade`');
+    });
+
+    it('names every file to commit after an upgrade', () => {
+      const line = out.split('\n').find((l) => l.startsWith('- **Upgrades:**'));
+      expect(line).toBeDefined();
+      for (const f of [
+        'docker-compose.yml',
+        'Dockerfile',
+        'package.json',
+        '.mcp.json',
+      ]) {
+        expect(line).toContain(f);
+      }
+    });
+
     it('carries the release-age note in the upgrade section', () => {
       const start = out.indexOf('## Upgrade the CMS image');
       expect(start).toBeGreaterThanOrEqual(0);

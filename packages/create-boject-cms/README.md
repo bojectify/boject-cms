@@ -168,9 +168,11 @@ Note the `run`: `pnpm upgrade` and `npm upgrade` are the package managers' own c
 This runs `boject upgrade` (through `pnpm dlx @boject/cli@latest`, so the new CLI does the upgrade), which finds the latest semver tag in the registry, rewrites `docker-compose.yml`, pulls the new image, restarts, and waits for the health endpoint.
 
 ```bash
-pnpm boject upgrade --check       # exit 1 if upgrade available
-pnpm boject upgrade --to 1.4.2    # specific version
+pnpm run upgrade --check       # exit 1 if upgrade available
+pnpm run upgrade --to 1.4.2    # specific version
 ```
+
+pnpm forwards the arguments. npm needs a `--` separator: `npm run upgrade -- --to 1.4.2`.
 
 `upgrade` also checks whether the new version needs infrastructure your project doesn't have yet, and prints what to add. To re-check at any time:
 

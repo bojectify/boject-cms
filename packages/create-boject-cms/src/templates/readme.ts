@@ -26,6 +26,9 @@ export function renderReadme({
     packageManager.name === 'pnpm'
       ? `\n\nIf \`pnpm boject\` reports no matching version right after an upgrade, pnpm's minimum release age is holding the new CLI back. It resolves within a day, or run the command through \`npx @boject/cli@<version>\` meanwhile.`
       : '';
+  const cliPinNote = `Run the CLI through the \`boject\` script in \`package.json\`. It pins the CLI version, so everyone on the project runs the same CLI, and \`${packageManager.run('upgrade')}\` moves that pin along with the image.
+
+`;
   const starterLine =
     starter === 'none'
       ? ''
@@ -55,7 +58,7 @@ Claude interviews you about your content, validates the result, and writes it to
   const apiKeySection = cliApiKey
     ? `## Your CLI API key
 
-The [\`boject\` CLI](https://www.npmjs.com/package/@boject/cli) authenticates
+${cliPinNote}The [\`boject\` CLI](https://www.npmjs.com/package/@boject/cli) authenticates
 with an API key. This project already has one: the raw key is in \`.env.local\`
 (gitignored, never passed to the CMS container), and the CMS creates it on first
 boot from the prefix and hash in \`.env\` (\`BOJECT_BOOTSTRAP_API_KEY\`). Once the
@@ -98,7 +101,7 @@ ${FIRST_API_KEY_COMMAND}
 `
     : `## Create your first API key
 
-The [\`boject\` CLI](https://www.npmjs.com/package/@boject/cli) authenticates
+${cliPinNote}The [\`boject\` CLI](https://www.npmjs.com/package/@boject/cli) authenticates
 with an API key. A new project has none, so create one once the CMS is running:
 
 \`\`\`bash
@@ -217,7 +220,7 @@ Set up the deployment:
 - **Health check:** point your host's health check at \`/api/health\`.
 - **Lock the schema:** set \`BOJECT_SCHEMA_READONLY=true\` on deployed environments, so the schema only changes through your committed file.
 - **Blocked schema changes:** a destructive schema change that isn't allowed makes the container exit at boot. A host with health-checked rollouts then keeps the previous deployment running.
-- **Upgrades:** \`boject upgrade\` keeps the \`FROM\` tag in the \`Dockerfile\` in step with \`docker-compose.yml\`, so commit both files together.
+- **Upgrades:** \`boject upgrade\` keeps the \`FROM\` tag in the \`Dockerfile\` in step with \`docker-compose.yml\`, so commit \`docker-compose.yml\` and \`Dockerfile\` together with \`package.json\` and \`.mcp.json\`, which carry the CLI pin.
 
 ${aiSection}## Stop the CMS
 
