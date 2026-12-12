@@ -129,6 +129,9 @@ describe('dockerfileFromTag', () => {
     const detail = (out as { detail: string[] }).detail.join('\n');
     expect(detail).toContain('0.0.2');
     expect(detail).toContain('0.0.3');
+    // Appending a second FROM would ship the bare CMS image (#523).
+    expect(detail).toContain('Replace');
+    expect(detail).toContain('second `FROM`');
   });
 
   it('null when FROM matches compose, even if imageRef is the target', async () => {

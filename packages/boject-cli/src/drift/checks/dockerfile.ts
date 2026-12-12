@@ -121,7 +121,7 @@ export const dockerfileFromTag: DriftCheck = {
       title: "Dockerfile FROM doesn't match docker-compose.yml",
       detail: [
         `Dockerfile FROM is ${fromTags.join(', ')}, but docker-compose.yml is ${composeTag}.`,
-        '`boject upgrade` keeps them in step; set the FROM line to match.',
+        '`boject upgrade` keeps them in step. Replace the existing `FROM` line with the one below. Do not add a second `FROM`: the last stage is the image that ships, and a bare CMS image has no `content-types/`.',
       ],
       snippets: [{ file: 'Dockerfile', text: `FROM ${imageRef}` }],
       notesVersion: NOTES_VERSION,
