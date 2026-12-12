@@ -55,7 +55,7 @@ When the key is missing, the error lists where the CLI looked.
 
 ### `boject upgrade`
 
-Upgrade the CMS image tag in the current directory's `docker-compose.yml`, pull the new image, restart the container, and wait for the health endpoint.
+Upgrade the CMS image tag in the current directory's `docker-compose.yml` (and the `FROM` tag of a matching `Dockerfile`), pull the new image, restart the container, and wait for the health endpoint.
 
 The health check polls `<cms.url>/api/health`, using `cms.url` from `.boject.config.json` (or `--url`). Without a config file it uses `http://localhost:4000`. If the stack restarts but the check doesn't pass within 2 minutes, the command exits 1 and says the image was already swapped.
 
@@ -80,7 +80,7 @@ Before changing anything, `upgrade` runs the same drift checks as [`boject docto
 
 `upgrade` also updates the `FROM` tag in a `Dockerfile` that builds from the same image as `docker-compose.yml`. A `Dockerfile` that builds from another image is left unchanged, with a note. `--dry-run` shows the change, and `--check` warns when the two tags already differ.
 
-The drift report goes to stdout. The checks only read your files; the image tag in `docker-compose.yml` is the only thing `upgrade` writes.
+The drift report goes to stdout. The checks only read your files; the image tag in `docker-compose.yml` and a matching `Dockerfile` `FROM` tag are the only things `upgrade` writes.
 
 ### `boject doctor`
 
