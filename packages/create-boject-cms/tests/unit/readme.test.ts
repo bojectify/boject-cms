@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { renderReadme } from '../../src/templates/readme.js';
+import { renderReadme as renderReadmeRaw } from '../../src/templates/readme.js';
+import type { ReadmeParams } from '../../src/templates/readme.js';
+import { detectPackageManager } from '../../src/packageManager.js';
+
+const pnpm = detectPackageManager('pnpm/9.0.0 npm/? node/v22');
+const npm = detectPackageManager('npm/10.0.0 node/v22');
+
+const renderReadme = (
+  params: Omit<ReadmeParams, 'packageManager'> &
+    Partial<Pick<ReadmeParams, 'packageManager'>>
+) => renderReadmeRaw({ packageManager: pnpm, ...params });
 
 describe('renderReadme', () => {
   it('includes the docker compose up command', () => {
@@ -148,8 +158,8 @@ describe('renderReadme — AI-assisted modelling', () => {
       expect(section).not.toContain('export BOJECT_API_KEY');
     });
 
-    it('runs the CLI via npx (no local @boject/cli dependency)', () => {
-      expect(section).toContain('npx @boject/cli@latest schema pull');
+    it('runs the CLI via the pinned boject script', () => {
+      expect(section).toContain('pnpm boject schema pull');
       expect(md).not.toContain('pnpm exec boject');
     });
 
@@ -238,7 +248,7 @@ describe('renderReadme GraphiQL section (#525)', () => {
 
   it('shows how to mint a content:read key and where to paste it', () => {
     expect(section).toContain(
-      'npx @boject/cli@latest apikey create --name graphiql --scopes content:read'
+      'pnpm boject apikey create --name graphiql --scopes content:read'
     );
     expect(section).toContain('"Authorization": "Bearer boject_');
   });
@@ -280,5 +290,60 @@ describe('renderReadme Deploying section (#523)', () => {
     ]) {
       expect(section).toContain(needle);
     }
+  });
+});
+
+describe('renderReadme uses the detected runner (#555)', () => {
+  const base = {
+    starter: 'web-base' as const,
+    adminEmail: 'admin@local',
+    hostPort: 4000,
+    aiAssist: false,
+  };
+  const releaseAgeNote =
+    "If `pnpm boject` reports no matching version right after an upgrade, pnpm's minimum release age is holding the new CLI back. It resolves within a day, or run the command through `npx @boject/cli@<version>` meanwhile.";
+
+  describe('pnpm', () => {
+    const out = renderReadme({ ...base, packageManager: pnpm });
+
+    it('runs commands through the pinned script', () => {
+      expect(out).toContain('pnpm boject schema pull');
+      expect(out).toContain('pnpm run upgrade');
+      expect(out).toContain('pnpm boject doctor');
+    });
+
+    it('names the unpinned CLI only in the upgrade sentence', () => {
+      expect(out.match(/@boject\/cli@latest/g)).toHaveLength(1);
+      expect(out).toContain('`pnpm dlx @boject/cli@latest upgrade`');
+      expect(out).not.toContain('npx @boject/cli@latest');
+    });
+
+    it("never tells the user to run the package manager's own `pnpm upgrade`", () => {
+      expect(out.split('\n')).not.toContain('pnpm upgrade');
+    });
+
+    it('no longer claims there is no local @boject/cli dependency', () => {
+      expect(out).not.toMatch(/no local `?@boject\/cli`? dependency/);
+    });
+
+    it('carries the release-age note in the upgrade section', () => {
+      const start = out.indexOf('## Upgrade the CMS image');
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(out.slice(start)).toContain(releaseAgeNote);
+    });
+  });
+
+  describe('npm', () => {
+    const out = renderReadme({ ...base, packageManager: npm });
+
+    it('runs commands through npm run', () => {
+      expect(out).toContain('npm run boject -- schema pull');
+      expect(out).toContain('npm run upgrade');
+      expect(out).toContain('`npx @boject/cli@latest upgrade`');
+    });
+
+    it('omits the pnpm-only release-age note', () => {
+      expect(out).not.toContain('minimum release age');
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderNextSteps } from '../../src/nextSteps.js';
+import { detectPackageManager } from '../../src/packageManager.js';
 
 const base = {
   targetDir: '/tmp/my-site',
@@ -7,6 +8,7 @@ const base = {
   adminEmail: 'admin@local',
   adminPassword: 'pw-value',
   aiAssist: false,
+  packageManager: detectPackageManager('pnpm/9.0.0'),
 };
 
 describe('renderNextSteps', () => {
@@ -28,5 +30,16 @@ describe('renderNextSteps', () => {
   it('says nothing about a CLI key when none was created', () => {
     const out = renderNextSteps({ ...base, cliApiKeyCreated: false });
     expect(out).not.toContain('.env.local');
+  });
+
+  it('names the pinned boject script for the detected package manager (#555)', () => {
+    const pnpmOut = renderNextSteps({ ...base, cliApiKeyCreated: true });
+    expect(pnpmOut).toContain('e.g. pnpm boject schema pull.');
+    const npmOut = renderNextSteps({
+      ...base,
+      packageManager: detectPackageManager('npm/10.0.0'),
+      cliApiKeyCreated: true,
+    });
+    expect(npmOut).toContain('e.g. npm run boject -- schema pull.');
   });
 });

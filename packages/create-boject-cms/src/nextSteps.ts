@@ -1,3 +1,5 @@
+import type { PackageManagerInfo } from './packageManager.js';
+
 export interface NextStepsParams {
   targetDir: string;
   hostPort: number;
@@ -5,6 +7,7 @@ export interface NextStepsParams {
   adminPassword: string;
   aiAssist: boolean;
   cliApiKeyCreated: boolean;
+  packageManager: PackageManagerInfo;
 }
 
 /** The "next steps" text printed after scaffolding. Never includes the CLI key. */
@@ -15,6 +18,7 @@ export function renderNextSteps({
   adminPassword,
   aiAssist,
   cliApiKeyCreated,
+  packageManager,
 }: NextStepsParams): string {
   const aiNextSteps = aiAssist
     ? `
@@ -28,7 +32,7 @@ See "AI-assisted content modelling" in README.md for the full flow.
   const cliKeyNextSteps = cliApiKeyCreated
     ? `
 A CLI API key was saved to .env.local (gitignored). Once the CMS is running,
-the boject CLI uses it automatically — e.g. npx @boject/cli@latest schema pull.
+the boject CLI uses it automatically — e.g. ${packageManager.runWithArgs('boject', 'schema pull')}.
 `
     : '';
 

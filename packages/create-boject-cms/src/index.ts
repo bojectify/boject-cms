@@ -105,6 +105,7 @@ async function main(): Promise<void> {
       adminPassword,
       aiAssist,
       cliApiKeyCreated,
+      packageManager,
     })
   );
 }

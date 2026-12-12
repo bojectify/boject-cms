@@ -121,6 +121,7 @@ export async function writeProject({
       hostPort,
       aiAssist,
       cliApiKey: cliKey !== null,
+      packageManager,
     })
   );
   if (aiAssist) {
