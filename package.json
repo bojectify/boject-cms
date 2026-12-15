@@ -60,15 +60,15 @@
     "cli:build": "pnpm --filter @boject/cli build"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.3",
-    "@types/node": "^24.12.2",
-    "@typescript-eslint/eslint-plugin": "^8.56.0",
-    "@typescript-eslint/parser": "^8.56.0",
-    "eslint": "^9.39.3",
-    "eslint-config-prettier": "^10.1.8",
-    "prettier": "^3.8.1",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.2",
     "tsx": "^4.21.0",
-    "typescript": "^5.9.3",
-    "vitest": "^4.1.5"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

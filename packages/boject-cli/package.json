@@ -67,13 +67,13 @@
   "devDependencies": {
     "@prisma/adapter-pg": "^7.4.1",
     "@prisma/client": "^7.4.1",
-    "@types/node": "^24.12.2",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.11.10",
     "@types/semver": "^7.5.8",
-    "msw": "^2.13.4",
-    "tsup": "^8.3.0",
+    "msw": "^3.0.10",
+    "tsup": "^9.0.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.7.0",
-    "vitest": "^4.1.5"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }
