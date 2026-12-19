@@ -53,11 +53,11 @@ function ringIf(seg: ChipSegment, active?: ChipSegment | null) {
       {{ operator }}
     </button>
     <!--
-      Editing (draft) chip: the value segment hosts an input via the #value slot
+      Editing (draft) chip: the value segment hosts an input via the #editor slot
       (a div, not a button, so the input nests legally). It is the last segment
       when no ✕ follows, so it carries the right-hand rounding.
     -->
-    <template v-if="$slots.value">
+    <template v-if="$slots.editor">
       <div class="w-px self-stretch bg-default" />
       <div
         data-segment="value"
@@ -67,7 +67,7 @@ function ringIf(seg: ChipSegment, active?: ChipSegment | null) {
           showRemove ? '' : 'rounded-r-[7px]',
         ]"
       >
-        <slot name="value" />
+        <slot name="editor" />
       </div>
     </template>
     <!-- Loading: a relation value is still resolving — show a skeleton, never the raw id. -->
