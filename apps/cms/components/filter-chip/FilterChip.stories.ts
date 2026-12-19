@@ -15,6 +15,14 @@ const meta: Meta<typeof FilterChip> = {
     onRemove: fn(),
     onEditSegment: fn(),
   },
+  // FilterChip has a prop and a slot both named `value`. Storybook's default
+  // render fills the slot from the arg too, which switches the chip to its
+  // editing layout, so bind the args as props only.
+  render: (args) => ({
+    components: { FilterChip },
+    setup: () => ({ args }),
+    template: '<FilterChip v-bind="args" />',
+  }),
 };
 export default meta;
 type Story = StoryObj<typeof FilterChip>;
