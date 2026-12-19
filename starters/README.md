@@ -215,16 +215,12 @@ The rule: **top-level `*.boject.json` is the selectable starter set** (what `cre
       "name": "Article",
       "description": null,
       "extends": ["web-metadata"],
-      "fields": [
-        /* BundleField[] */
-      ]
+      "fields": [/* BundleField[] */]
     },
     {
       "identifier": "Link",
       "mode": "patch",
-      "fields": [
-        /* fields to add or replace */
-      ]
+      "fields": [/* fields to add or replace */]
     }
   ]
 }

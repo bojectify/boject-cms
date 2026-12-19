@@ -2,8 +2,7 @@
 export const NPM_LOOKUP_TIMEOUT_MS = 5000;
 
 export type NpmLookup =
-  | { available: true }
-  | { available: false; reason: string };
+  { available: true } | { available: false; reason: string };
 
 /**
  * Asks the npm registry whether `@boject/cli@<version>` exists. Never throws:

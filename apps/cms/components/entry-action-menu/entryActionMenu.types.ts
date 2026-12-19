@@ -6,8 +6,4 @@ export type EntryActionMenuProps = BasicComponentProps & {
 };
 
 export type EntryAction =
-  | 'unpublish'
-  | 'republish'
-  | 'archive'
-  | 'unarchive'
-  | 'delete';
+  'unpublish' | 'republish' | 'archive' | 'unarchive' | 'delete';

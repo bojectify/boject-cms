@@ -1,6 +1,5 @@
 export type PaneSegment =
-  | { kind: 'entry'; entryId: string }
-  | { kind: 'new'; contentTypeId: string };
+  { kind: 'entry'; entryId: string } | { kind: 'new'; contentTypeId: string };
 
 const SEPARATOR = '~';
 const NEW_PREFIX = 'new:';

@@ -223,8 +223,7 @@ export async function importBundle(
                     // runtime branches (object or DbNull sentinel) rather than
                     // lying that undefined is an InputJsonValue.
                     options: (opts ?? Prisma.DbNull) as
-                      | Prisma.InputJsonValue
-                      | typeof Prisma.DbNull,
+                      Prisma.InputJsonValue | typeof Prisma.DbNull,
                   };
                 }),
               },

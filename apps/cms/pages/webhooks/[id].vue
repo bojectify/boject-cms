@@ -497,8 +497,7 @@ const statusColor = (s: string) =>
               >{{
                 row.original.lastError ??
                 formatResponseBody(row.original.lastResponseBody)
-              }}</pre
-            >
+              }}</pre>
           </div>
           <div v-if="row.original.lastRequestHeaders" class="mb-3">
             <div class="font-semibold mb-1">Request headers</div>
