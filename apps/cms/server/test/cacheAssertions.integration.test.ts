@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { setup, fetch } from '@nuxt/test-utils/e2e';
+import { fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../test/nuxtSetup';
 import { prisma } from '../utils/prisma';
 import {
   assertCached,

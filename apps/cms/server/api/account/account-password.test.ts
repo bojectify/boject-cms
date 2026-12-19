@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { setup, fetch } from '@nuxt/test-utils/e2e';
+import { fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../../test/nuxtSetup';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../../utils/prisma';
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from '../../test/credentials';

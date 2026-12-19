@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { setup, $fetch, fetch } from '@nuxt/test-utils/e2e';
+import { $fetch, fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../../test/nuxtSetup';
 import { TEST_USERNAME, TEST_PASSWORD } from '../../test/credentials';
 import { getTestDatabaseUrl } from '../../../test/dbUrl';
 import { FIELD_TYPES } from '../../../utils/fieldTypes';

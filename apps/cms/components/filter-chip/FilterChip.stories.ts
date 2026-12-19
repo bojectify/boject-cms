@@ -80,7 +80,7 @@ export const Editing: Story = {
     setup: () => ({ args }),
     template: `
       <FilterChip v-bind="args">
-        <template #value>
+        <template #editor>
           <input data-testid="draft-value" value="playoff" />
         </template>
       </FilterChip>`,

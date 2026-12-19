@@ -428,7 +428,7 @@ function onKeydown(e: KeyboardEvent) {
             handle({ kind: 'editDraft', segment: 'operator' })
         "
       >
-        <template #value>
+        <template #editor>
           <span
             v-if="isDateStep"
             :data-testid="QA_QUERY_BUILDER.VALUE_INPUT"

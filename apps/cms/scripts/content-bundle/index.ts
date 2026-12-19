@@ -156,7 +156,7 @@ function resolveImportSource(path: string): {
   assetsDir: string | null;
 } {
   const abs = resolve(path);
-  let isDir = false;
+  let isDir: boolean;
   try {
     isDir = statSync(abs).isDirectory();
   } catch {
@@ -226,7 +226,7 @@ async function loadImportSource(path: string): Promise<{
   assetSource: AssetSource | null;
 }> {
   const abs = resolve(path);
-  let isDir = false;
+  let isDir: boolean;
   try {
     isDir = statSync(abs).isDirectory();
   } catch {
