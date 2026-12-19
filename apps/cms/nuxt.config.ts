@@ -1,4 +1,10 @@
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Not `__dirname`: this file loads as an ES module, and Prisma's generated
+// client sets a global `__dirname` to its own folder. In the Vitest process
+// that global would be picked up here and break every path below.
+const rootDir = dirname(fileURLToPath(import.meta.url));
 
 export default defineNuxtConfig({
   ignore: ['**/storage/**'],
@@ -12,10 +18,7 @@ export default defineNuxtConfig({
   // dev server).
   ...(process.env.VITEST_POOL_ID
     ? {
-        buildDir: resolve(
-          __dirname,
-          `.nuxt-test-${process.env.VITEST_POOL_ID}`
-        ),
+        buildDir: resolve(rootDir, `.nuxt-test-${process.env.VITEST_POOL_ID}`),
       }
     : {}),
 
@@ -31,8 +34,8 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
 
   alias: {
-    '#prisma': resolve(__dirname, 'generated/prisma/client'),
-    '#generated': resolve(__dirname, 'generated'),
+    '#prisma': resolve(rootDir, 'generated/prisma/client'),
+    '#generated': resolve(rootDir, 'generated'),
   },
 
   // Values here are fixed when the image is BUILT; only `NUXT_*` env names
@@ -46,20 +49,9 @@ export default defineNuxtConfig({
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
       },
-      // `password` is read from NUXT_SESSION_PASSWORD at runtime by
-      // nuxt-auth-utils; this stub satisfies the SessionConfig type on
-      // `runtimeConfig.session`. In production, missing the env var is
-      // a fatal misconfiguration — throw at boot so it can't silently
-      // produce broken/weakly-sealed cookies.
-      password:
-        process.env.NUXT_SESSION_PASSWORD ??
-        (process.env.NODE_ENV === 'production'
-          ? (() => {
-              throw new Error(
-                'NUXT_SESSION_PASSWORD must be set in production'
-              );
-            })()
-          : ''),
+      // Sessions are sealed with a key derived from NUXT_APP_SECRET. Never set
+      // `appSecret` here: it would be baked into the published image. The
+      // image's entrypoint checks it, and accepts NUXT_SESSION_PASSWORD too.
     },
   },
 

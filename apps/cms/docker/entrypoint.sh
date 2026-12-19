@@ -7,6 +7,16 @@ log() {
 
 : "${DATABASE_URL:?DATABASE_URL must be set}"
 
+# nuxt-auth-utils 0.6 seals sessions with NUXT_APP_SECRET and ignores
+# NUXT_SESSION_PASSWORD. Existing deployments only set the latter, so use it as
+# the app secret, then unset it to silence the module's "not used" warning.
+export NUXT_APP_SECRET="${NUXT_APP_SECRET:-${NUXT_SESSION_PASSWORD:-}}"
+unset NUXT_SESSION_PASSWORD
+if [[ ${#NUXT_APP_SECRET} -lt 32 ]]; then
+  log "NUXT_APP_SECRET (or NUXT_SESSION_PASSWORD) must be set to at least 32 characters"
+  exit 1
+fi
+
 log "step 1/7: waiting for database"
 tsx scripts/docker-entrypoint/wait-for-db.ts
 

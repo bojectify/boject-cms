@@ -298,7 +298,7 @@ ADMIN_PW=$(openssl rand -base64 16)
 echo "Admin password (save this — there is no in-app rotation yet): $ADMIN_PW"
 docker run --rm -p 4000:3000 \
   -e DATABASE_URL=postgresql://boject:boject@host.docker.internal:5432/boject \
-  -e NUXT_SESSION_PASSWORD="$(openssl rand -base64 32)" \
+  -e NUXT_APP_SECRET="$(openssl rand -base64 32)" \
   -e BOJECT_ADMIN_EMAIL=admin@local \
   -e BOJECT_ADMIN_PASSWORD="$ADMIN_PW" \
   -v boject_storage:/app/storage \
@@ -449,7 +449,8 @@ The sync transport is just a webhook subscription, so you can replace the bundle
 | Variable                             | Description                                                                                                                                                                                                                                | Default                                            |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | `DATABASE_URL`                       | PostgreSQL connection string                                                                                                                                                                                                               | `postgresql://boject:boject@localhost:5432/boject` |
-| `NUXT_SESSION_PASSWORD`              | Session encryption key (required in prod)                                                                                                                                                                                                  | Auto-generated in dev                              |
+| `NUXT_APP_SECRET`                    | Session encryption key, 32+ characters (required in prod)                                                                                                                                                                                  |
+| `NUXT_SESSION_PASSWORD`              | Older name for `NUXT_APP_SECRET`. The image still accepts it when `NUXT_APP_SECRET` is not set                                                                                                                                             |
 | `MEILI_URL`                          | Meilisearch connection URL for the search sidecar.                                                                                                                                                                                         | `http://localhost:7700`                            |
 | `MEILI_MASTER_KEY`                   | Meilisearch API key. Required in production (CMS refuses to boot without it); dev sidecar runs unauthenticated.                                                                                                                            | unset (dev) / required (prod)                      |
 | `BOJECT_SEARCH_RATE_LIMIT_RPM`       | Per-caller (API key / IP) rate cap on `GET /api/search`, in requests per minute.                                                                                                                                                           | `120`                                              |

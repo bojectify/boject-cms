@@ -8,13 +8,16 @@
  *
  * Signature mirrors `useFetch` exactly — pass the same args you would to `useFetch`.
  */
-export const useAuthedFetch: typeof useFetch = (url, options) => {
+export const useAuthedFetch = ((
+  url: Parameters<typeof useFetch>[0],
+  options?: Parameters<typeof useFetch>[1]
+) => {
   const headers = useRequestHeaders(['cookie']);
   return useFetch(url, {
-    ...options,
+    ...(options as Record<string, unknown> | undefined),
     headers: {
       ...headers,
       ...((options as { headers?: Record<string, string> })?.headers ?? {}),
     },
   } as Parameters<typeof useFetch>[1]);
-};
+}) as typeof useFetch;

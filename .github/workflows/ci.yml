@@ -54,7 +54,7 @@ jobs:
       MEILI_URL: http://localhost:7700
       MEILI_MASTER_KEY: masterKeyForTestingOnly
       REDIS_URL: redis://localhost:6379
-      NUXT_SESSION_PASSWORD: ci-test-session-password-not-a-secret-000
+      NUXT_APP_SECRET: ci-test-session-password-not-a-secret-000
       # Public repos get a 4-vCPU / 16 GB `ubuntu-latest`. resolveMaxTestWorkers()
       # defaults to min(cores-2, 4) = 2 there, so we override to use all 4 cores —
       # the integration suite is I/O-bound (each worker awaits DB + a booted Nuxt

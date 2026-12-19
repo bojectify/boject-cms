@@ -14,8 +14,6 @@ minimumReleaseAgeExclude:
   - electron-to-chromium
   - browserslist
 
-patchedDependencies:
-  '@nuxt/test-utils@4.0.0': patches/@nuxt__test-utils@4.0.0.patch
 publicHoistPattern:
   - vitest
   - '@vitest/*'
