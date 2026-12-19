@@ -12,10 +12,6 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # apps/cms's postinstall (`nuxt prepare`) runs during the workspace install
-    # and throws its production guard without this. Dummy value, not a secret.
-    env:
-      NUXT_SESSION_PASSWORD: ci-publish-session-password-not-a-secret-000
     steps:
       - uses: actions/checkout@v7
 

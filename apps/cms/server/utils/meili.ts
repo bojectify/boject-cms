@@ -7,7 +7,7 @@ export type MeiliConfig = { host: string; apiKey: string };
  *
  * - `MEILI_URL` defaults to http://localhost:7700 (the docker-compose sidecar).
  * - `MEILI_MASTER_KEY` is REQUIRED in production — throwing at boot mirrors the
- *   NUXT_SESSION_PASSWORD guard in nuxt.config.ts, so a misconfigured deploy
+ *   NUXT_APP_SECRET guard in docker/entrypoint.sh, so a misconfigured deploy
  *   fails fast instead of silently talking to an unauthenticated engine. In
  *   dev the sidecar runs unauthenticated, so an empty key is correct.
  *

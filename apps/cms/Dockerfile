@@ -22,7 +22,6 @@ WORKDIR /workspace
 
 # Copy workspace manifest + lockfile + workspace config for dep caching
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches ./patches
 COPY apps/cms/package.json ./apps/cms/
 
 # Install deps for the cms workspace (includes dev — needed for nuxt build)
@@ -32,10 +31,6 @@ RUN pnpm install --frozen-lockfile --filter cms --ignore-scripts
 COPY apps/cms ./apps/cms
 
 WORKDIR /workspace/apps/cms
-
-# The build-time nuxt.config.ts validates NUXT_SESSION_PASSWORD when NODE_ENV=production.
-# This placeholder lets the build complete; real runtime value comes from the container env.
-ENV NUXT_SESSION_PASSWORD=build-time-placeholder-replaced-at-runtime
 
 # Prepare Nuxt (generates .nuxt/tsconfig.json — required by Pothos generator)
 RUN pnpm nuxt prepare
@@ -65,7 +60,6 @@ WORKDIR /app
 
 # Install prod deps only, preserving the workspace layout
 COPY --chown=cms:cms package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY --chown=cms:cms patches ./patches
 COPY --chown=cms:cms apps/cms/package.json ./apps/cms/
 # Install prod deps (skip postinstalls — we'll trigger the engine download explicitly below)
 RUN pnpm install --frozen-lockfile --prod --filter cms --ignore-scripts

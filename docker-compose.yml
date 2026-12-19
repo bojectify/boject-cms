@@ -72,7 +72,7 @@ services:
       # complain about unwritable locks.
       - ./.git:/workspace/.git:ro
     environment:
-      NUXT_SESSION_PASSWORD: ${NUXT_SESSION_PASSWORD:-dev-only-placeholder-32-chars-long-xx}
+      NUXT_APP_SECRET: ${NUXT_APP_SECRET:-dev-only-placeholder-32-chars-long-xx}
       # `git status` etc. inside the container can spuriously try to take
       # refresh locks on the read-only .git mount. Disabling optional
       # locks keeps read-only operations clean.

@@ -3,7 +3,7 @@
  * back to localhost:6379, so a misconfigured prod deploy would quietly run
  * uncached and hammer Postgres — the exact thing the caching epic prevents.
  * Dev stays unguarded (local defaults are fine). Mirrors the
- * NUXT_SESSION_PASSWORD / MEILI_MASTER_KEY boot guards.
+ * NUXT_APP_SECRET / MEILI_MASTER_KEY boot guards.
  */
 export function assertCacheConfigured(env: {
   nodeEnv: string | undefined;
