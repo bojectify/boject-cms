@@ -8,9 +8,7 @@ import { resetPerfDb } from '../seed/reset';
 import { seedPerfData } from '../seed/bulk-insert';
 
 export type ScenarioName =
-  | 'graphql-sitemap'
-  | 'graphql-flat'
-  | 'rest-crud-cycle';
+  'graphql-sitemap' | 'graphql-flat' | 'rest-crud-cycle';
 
 export type Step =
   | { kind: 'reset' }

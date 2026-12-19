@@ -22,9 +22,7 @@ import { CLI_VERSION } from '../../version.js';
 import { missingApiKeyMessage } from '../../projectEnv.js';
 
 export type PerfScenarioName =
-  | 'graphql-flat'
-  | 'graphql-sitemap'
-  | 'rest-crud-cycle';
+  'graphql-flat' | 'graphql-sitemap' | 'rest-crud-cycle';
 const FLAT_SHAPES = ['bare', 'filtered', 'relation'] as const;
 
 export interface PerfScenarioFlags {

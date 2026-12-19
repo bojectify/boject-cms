@@ -2264,8 +2264,7 @@ describe('Content Entry endpoints', async () => {
       cookie: string,
       suffix: string,
       fieldType:
-        | typeof FIELD_TYPES.TEXT
-        | typeof FIELD_TYPES.NUMBER = FIELD_TYPES.TEXT,
+        typeof FIELD_TYPES.TEXT | typeof FIELD_TYPES.NUMBER = FIELD_TYPES.TEXT,
       fieldIdentifier = 'sku'
     ): Promise<ContentTypeResponse> {
       return await $fetch<ContentTypeResponse>('/api/content-types', {

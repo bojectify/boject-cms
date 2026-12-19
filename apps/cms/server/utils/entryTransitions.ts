@@ -9,10 +9,7 @@ import { getPublishedVersion, getDraftVersion } from './resolveVersion';
 import { CONTENT_STATUSES } from '../../utils/contentStatus';
 
 export type TransitionAction =
-  | 'unpublish'
-  | 'archive'
-  | 'unarchive'
-  | 'republish';
+  'unpublish' | 'archive' | 'unarchive' | 'republish';
 
 export type VersionMutation =
   | {
