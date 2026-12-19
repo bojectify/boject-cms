@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { setup, $fetch, fetch } from '@nuxt/test-utils/e2e';
+import { $fetch, fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../../test/nuxtSetup';
 import { createHash } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../../generated/prisma/client';

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { setup, fetch } from '@nuxt/test-utils/e2e';
+import { fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../../test/nuxtSetup';
 import { createServer, type Server } from 'node:http';
 import { createHmac } from 'node:crypto';
 import type { AddressInfo } from 'node:net';

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { setup, fetch } from '@nuxt/test-utils/e2e';
+import { fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../../test/nuxtSetup';
 import { resetRateLimitStore } from '../../utils/rateLimit';
 import { prisma } from '../../utils/prisma';
 

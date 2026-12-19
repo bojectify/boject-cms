@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { setup, fetch } from '@nuxt/test-utils/e2e';
+import { fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../../test/nuxtSetup';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../../generated/prisma/client';
 import { getTestDatabaseUrl } from '../../../test/dbUrl';

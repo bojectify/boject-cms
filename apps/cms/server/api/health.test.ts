@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { setup, $fetch } from '@nuxt/test-utils/e2e';
+import { $fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../test/nuxtSetup';
 
 type HealthResponse = {
   status: string;

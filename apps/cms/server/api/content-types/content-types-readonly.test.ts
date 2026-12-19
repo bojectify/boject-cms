@@ -11,7 +11,8 @@
 process.env.BOJECT_SCHEMA_READONLY = 'true';
 
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { setup, fetch } from '@nuxt/test-utils/e2e';
+import { fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../../test/nuxtSetup';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../../generated/prisma/client';
 import { TEST_USERNAME, TEST_PASSWORD } from '../../test/credentials';

@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { setup, $fetch, fetch } from '@nuxt/test-utils/e2e';
+import { $fetch, fetch } from '@nuxt/test-utils/e2e';
+import { setup } from '../../../test/nuxtSetup';
 import { TEST_USERNAME, TEST_PASSWORD } from '../../test/credentials';
 import { prisma } from '../../utils/prisma';
 import type { RateLimitedBody } from '../../utils/rateLimitEndpoint';
