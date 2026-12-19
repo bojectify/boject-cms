@@ -10,7 +10,7 @@ ARG PNPM_VERSION=latest
 # ============================================================================
 # build stage — installs all deps, generates Prisma client, builds Nuxt
 # ============================================================================
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 
 # pnpm via corepack (shipped with Node 24). AUTO_PIN=0: don't write a
 # `packageManager` pin back into package.json.
@@ -49,7 +49,7 @@ RUN pnpm nuxt build
 # ============================================================================
 # runtime stage — slim image with only what's needed to run
 # ============================================================================
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 
 ARG PNPM_VERSION
 ENV COREPACK_ENABLE_AUTO_PIN=0
