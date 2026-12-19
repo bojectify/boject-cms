@@ -91,7 +91,11 @@ export default defineConfig({
           // at once) throws "different 'maxWorkers' but same 'sequence.groupOrder'".
           // A dedicated group also keeps the 4 heavy Nuxt dev servers from running
           // concurrently with the browser-mode storybook project (VM memory).
-          sequence: { groupOrder: 1 },
+          //
+          // It must also be the FIRST group. Between groups, Vitest can release a
+          // worker id that the next group has already handed out, so two files get
+          // the same VITEST_POOL_ID and share a DB and Nuxt buildDir.
+          sequence: { groupOrder: 0 },
           include: [
             'server/api/**/*.test.ts',
             'server/middleware/**/*.test.ts',
@@ -124,6 +128,7 @@ export default defineConfig({
           ],
           exclude: ['utils/slugify.pg-parity.test.ts'],
           globals: true,
+          sequence: { groupOrder: 1 }, // after integration, see above
         },
       },
       {
@@ -142,6 +147,7 @@ export default defineConfig({
         },
         test: {
           name: 'storybook',
+          sequence: { groupOrder: 1 }, // after integration, see above
           browser: {
             enabled: true,
             headless: true,
