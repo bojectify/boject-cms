@@ -13,7 +13,26 @@ updates:
       # Mirror the pnpm-workspace.yaml `minimumReleaseAge: 4320` (3 days) supply-chain
       # guard so Dependabot never proposes a release the hour it's published.
       default-days: 3
+    ignore:
+      # TypeScript 7 crashes `prisma generate` (seen in #567), most likely in
+      # the Pothos generator. Remove this once the generator supports it.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+    # Majors are left out of every group, so each one gets its own PR. A
+    # dependency joins the first group it matches, so `nuxt` must stay first.
     groups:
+      # nuxt is a dev dependency and nuxt-auth-utils a production one, but the
+      # module only loads on a Nuxt version it supports (#566), so the two have
+      # to move together.
+      nuxt:
+        patterns:
+          - nuxt
+          - '@nuxt/*'
+          - nuxt-auth-utils
+        update-types:
+          - minor
+          - patch
       production-dependencies:
         dependency-type: production
         update-types:
@@ -21,6 +40,9 @@ updates:
           - patch
       development-dependencies:
         dependency-type: development
+        update-types:
+          - minor
+          - patch
     commit-message:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
