@@ -1,9 +1,9 @@
 import type { Plugin } from 'graphql-yoga';
 import { isAsyncIterable } from 'graphql-yoga';
-import type { DocumentNode } from 'graphql';
+import type { ExecutionArgs } from 'graphql';
 import { setResponseHeader } from 'h3';
-import { GraphQLError } from 'graphql';
-import { createComplexityRule } from '@pothos/plugin-complexity';
+import { getOperationAST, GraphQLError, Kind } from 'graphql';
+import { complexityFromQuery } from '@pothos/plugin-complexity';
 import { injectExtension } from './yogaExtensions';
 import type { YogaServerContext } from './yogaContext';
 
@@ -50,81 +50,75 @@ export function isGraphqlComplexityLogOnly(): boolean {
 }
 
 /**
- * Cost is computed at validate time but surfaced to the HTTP response /
- * GraphQL extensions at execute time. WeakMap keyed on DocumentNode
- * ferries the value between phases without leaking — entries are
- * garbage-collected when the parsed document goes out of scope.
+ * Cost of the operation being executed, or `null` when the document doesn't
+ * contain it (execution reports that error itself).
+ *
+ * `complexityFromQuery` only scores the first operation in a document, so the
+ * others are dropped first. Otherwise a cheap first operation would hide an
+ * expensive one selected with `operationName`.
+ *
+ * Throws a `GraphQLError` when the variables don't match their definitions.
  */
-const costByDocument = new WeakMap<DocumentNode, number>();
+function getOperationCost(args: ExecutionArgs): number | null {
+  const operation = getOperationAST(args.document, args.operationName);
+  if (!operation) return null;
+  const document = {
+    ...args.document,
+    definitions: args.document.definitions.filter(
+      (def) => def === operation || def.kind === Kind.FRAGMENT_DEFINITION
+    ),
+  };
+  return complexityFromQuery(document, {
+    schema: args.schema,
+    variables: args.variableValues ?? {},
+  }).complexity;
+}
 
 /**
- * Test-only hook. Not part of the public API. Lets unit tests seed a
- * cost without going through the validation phase. WeakMap entries
- * are keyed on DocumentNode, so each test's freshly-parsed document
- * gets its own slot — no inter-test pollution to clean up.
- */
-export const __test__ = {
-  setCostForDocument(doc: DocumentNode, cost: number) {
-    costByDocument.set(doc, cost);
-  },
-};
-
-/**
- * Yoga plugin that adds a per-request validation rule computing the
- * operation's complexity. Over-cap queries either reject with a
- * `QUERY_TOO_COMPLEX` GraphQL error (default) or are logged and
- * permitted when `BOJECT_GRAPHQL_COMPLEXITY_LOG_ONLY=true`.
+ * Yoga plugin that computes the operation's complexity. Over-cap queries
+ * either reject with a `QUERY_TOO_COMPLEX` GraphQL error (default) or are
+ * logged and permitted when `BOJECT_GRAPHQL_COMPLEXITY_LOG_ONLY=true`.
  *
- * Runs in the validate phase — after parse, before execution — so
- * rejected queries never touch resolvers.
+ * Runs at the start of the execute phase, so rejected queries never touch
+ * resolvers. It must not move to a validation rule: Yoga caches validation
+ * results by document, but the cost check depends on the request's variables,
+ * so one request's result would be reused for another.
  *
- * Note: variable values aren't available at validate time. Pothos's
- * complexity calculator falls back to argument literals (e.g.
- * `first: 100` in the query) and field default values; queries that
- * use variables (`first: $n`) compute against the field default. This
- * is the same tradeoff every static complexity analyzer makes — and
- * matches `maxDepthPlugin`'s contract.
+ * Register it before any plugin that can serve a stored result.
  */
 export const complexityYogaPlugin: Plugin = {
-  onValidate({ params, addValidationRule }) {
+  onExecute({ args, setResultAndStopExecution }) {
+    let cost: number | null;
+    try {
+      cost = getOperationCost(args);
+    } catch (err) {
+      if (!(err instanceof GraphQLError)) throw err;
+      setResultAndStopExecution({ errors: [err] });
+      return;
+    }
+    if (cost === null) return;
+
     const cap = getGraphqlComplexityMaxCost();
-    const logOnly = isGraphqlComplexityLogOnly();
-    addValidationRule(
-      createComplexityRule({
-        context: {},
-        variableValues: {},
-        validate(result, reportError) {
-          costByDocument.set(params.documentAST, result.complexity);
-          if (result.complexity <= cap) return;
-          if (logOnly) {
-            console.warn(
-              `[graphql-complexity] over-cap query permitted (log-only): score=${result.complexity}, cap=${cap}`
-            );
-            return;
-          }
-          reportError(
+    if (cost > cap) {
+      if (!isGraphqlComplexityLogOnly()) {
+        setResultAndStopExecution({
+          errors: [
             new GraphQLError(
-              `Query exceeds complexity cap (score: ${result.complexity}, cap: ${cap}). Reduce nesting, page size, or relation traversal.`,
-              {
-                extensions: {
-                  code: 'QUERY_TOO_COMPLEX',
-                  score: result.complexity,
-                  cap,
-                },
-              }
-            )
-          );
-        },
-      })
-    );
-  },
-  onExecute({ args }) {
+              `Query exceeds complexity cap (score: ${cost}, cap: ${cap}). Reduce nesting, page size, or relation traversal.`,
+              { extensions: { code: 'QUERY_TOO_COMPLEX', score: cost, cap } }
+            ),
+          ],
+        });
+        return;
+      }
+      console.warn(
+        `[graphql-complexity] over-cap query permitted (log-only): score=${cost}, cap=${cap}`
+      );
+    }
+
     return {
       onExecuteDone({ result, setResult }) {
         if (!result || isAsyncIterable(result)) return;
-        const cost = costByDocument.get(args.document);
-        if (cost === undefined) return;
-        const cap = getGraphqlComplexityMaxCost();
         const ctx = args.contextValue as Partial<YogaServerContext>;
         if (ctx.event) {
           setResponseHeader(ctx.event, 'X-Query-Cost', cost);
