@@ -62,7 +62,7 @@ jobs:
       # timeouts under contention.
       TEST_MAX_WORKERS: '4'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # No `packageManager` pin (pnpm follows each dev's global install), so
       # name the version here: latest, matching the prod image's default.
@@ -70,7 +70,7 @@ jobs:
         with:
           version: latest
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -118,7 +118,7 @@ jobs:
     outputs:
       cms: ${{ steps.filter.outputs.cms }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -170,12 +170,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build the image (load)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/cms/Dockerfile
