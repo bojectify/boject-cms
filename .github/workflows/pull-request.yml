@@ -1,0 +1,43 @@
+# Pull request pipeline (#646). Each part lives in its own workflow, called
+# here. Branch protection requires only the last job, `Pull request pipeline`,
+# which passes when every job it needs passed or was skipped. To make a new
+# part required, call it here and add it to that job's `needs`.
+name: Pull request pipeline
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  image:
+    uses: ./.github/workflows/image-smoke.yml
+
+  # `always()` makes it run when a job it needs failed, so it can fail too: a
+  # required check that's skipped counts as passing.
+  pipeline:
+    name: Pull request pipeline
+    if: ${{ always() }}
+    needs: [checks, image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the jobs it needs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[]
+            | select(.value.result != "success" and .value.result != "skipped")
+            | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          if [ -n "$failed" ]; then
+            echo "::error::Not passed: $(tr '\n' ' ' <<<"$failed")"
+            exit 1
+          fi

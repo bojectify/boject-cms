@@ -1,0 +1,70 @@
+# Publish pipeline (#646): publishes a release when a `v*` tag is pushed, by
+# calling the three publish workflows in parallel. Its last job, `Publish
+# pipeline`, sums them up.
+#
+# npm's trusted publishing checks the CALLING workflow's filename, so
+# `publish.yml` must be a trusted publisher of @boject/cli and create-boject-cms
+# on npmjs.com, or their publishes fail with ENEEDAUTH.
+#
+# A manual run is a dry run: it builds and checks everything, runs
+# `npm publish --dry-run`, and pushes no image.
+name: Publish pipeline
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cli:
+    uses: ./.github/workflows/publish-boject-cli.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      dry-run: ${{ github.event_name != 'push' }}
+
+  scaffolder:
+    uses: ./.github/workflows/publish-create-boject-cms.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      dry-run: ${{ github.event_name != 'push' }}
+
+  image:
+    uses: ./.github/workflows/publish-cms-image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      push: ${{ github.event_name == 'push' }}
+
+  # `always()` so it reports a failure instead of being skipped.
+  pipeline:
+    name: Publish pipeline
+    if: ${{ always() }}
+    needs: [cli, scaffolder, image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the jobs it needs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[]
+            | select(.value.result != "success")
+            | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          if [ -n "$failed" ]; then
+            echo "::error::Not published: $(tr '\n' ' ' <<<"$failed")"
+            exit 1
+          fi

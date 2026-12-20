@@ -50,4 +50,5 @@ RELEASE_ARGS=(--verify-tag --generate-notes --title "$TAG")
 [[ -n "$NOTES" ]] && RELEASE_ARGS+=(--notes "$NOTES")
 gh release create "$TAG" ${RELEASE_ARGS[@]+"${RELEASE_ARGS[@]}"}
 
-echo "✓ Pushed $TAG + created the GitHub Release. Publish workflows are running."
+echo "✓ Pushed $TAG + created the GitHub Release. The publish pipeline is running:"
+echo "  https://github.com/bojectify/boject-cms/actions/workflows/publish.yml"

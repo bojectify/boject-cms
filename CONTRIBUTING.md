@@ -261,14 +261,27 @@ pnpm --filter @boject/cli test:integration   # CLI SQL-writer tests (real Postgr
 ```
 
 `lefthook` runs `pnpm lint`, `pnpm format`, and `pnpm typecheck` on staged files
-pre-commit. There is no pre-push hook: CI is the test gate. Every PR must pass
-the `ci` check (lint, format, typecheck and the full `pnpm test`) before it can
-merge. A PR that touches anything the CMS image is built from (`apps/cms/`,
-`starters/`, the lockfile and the other paths in
-[`scripts/image-inputs-changed.sh`](scripts/image-inputs-changed.sh)) must also
-pass `image-smoke`, which builds the image and runs
-[`apps/cms/docker/smoke-test.sh`](apps/cms/docker/smoke-test.sh) against it;
-other PRs skip it. Run `pnpm test`, or the suite for the package you changed, locally when
+pre-commit. There is no pre-push hook: CI is the test gate. Every PR runs the
+[pull request pipeline](.github/workflows/pull-request.yml), and its final
+`Pull request pipeline` check must pass before the PR can merge. It passes when
+every job in the pipeline passed or was skipped:
+
+- [`checks.yml`](.github/workflows/checks.yml): lint, format, typecheck and the
+  full `pnpm test`.
+- [`image-smoke.yml`](.github/workflows/image-smoke.yml): builds the CMS image
+  and runs
+  [`apps/cms/docker/smoke-test.sh`](apps/cms/docker/smoke-test.sh) and the
+  browser tests against it. It runs only when the PR touches something the
+  image is built from (`apps/cms/`, `starters/`, the lockfile and the other
+  paths in [`scripts/image-inputs-changed.sh`](scripts/image-inputs-changed.sh)).
+
+Each part is its own workflow, called from `pull-request.yml`. To add a
+required part, call its workflow there and add the job to the `needs` of the
+`pipeline` job. After a merge, the main pipeline
+([`main.yml`](.github/workflows/main.yml)) runs the image smoke test again,
+which keeps the image build cache warm for pull requests.
+
+Run `pnpm test`, or the suite for the package you changed, locally when
 your change warrants it, to catch failures before the ~10-minute CI round trip.
 
 ## Workspace scripts
@@ -328,7 +341,8 @@ pnpm format:fix    # Auto-fix formatting
    [pull request template](.github/pull_request_template.md)
    asks you to link the issue, note the type of change, and list the **manual
    verification** you did beyond the automated tests.
-4. CI (`.github/workflows/ci.yml`) must be green, and you'll be asked to sign the
+4. The pull request pipeline (`.github/workflows/pull-request.yml`) must pass,
+   and you'll be asked to sign the
    [CLA](#contributor-license-agreement) before an external PR can merge.
 5. A maintainer will review. Address feedback by pushing follow-up commits to the
    same branch.
@@ -408,7 +422,8 @@ Both registries answer with an empty JSON object on success — that's the ping 
 ### CMS image (GHCR)
 
 The CMS image is published to `ghcr.io/bojectify/boject-cms` as a multi-arch (`linux/amd64` +
-`linux/arm64`) manifest on every `v*` git tag, by `.github/workflows/publish-cms-image.yml`.
+`linux/arm64`) manifest on every `v*` git tag, by `.github/workflows/publish-cms-image.yml`, which the
+publish pipeline calls (see [Releasing](#releasing)).
 
 **Tags**
 
@@ -450,14 +465,28 @@ All three artifacts (the `ghcr.io/bojectify/boject-cms` image, `@boject/cli`,
 2. **Fill in the PR's `## Release notes` section** — upgrade steps for existing
    projects, behaviour changes, new flags or env vars. Leave it empty if
    there's nothing to say; it adds nothing then.
-3. Review + merge the PR (its required `ci` check is the test gate).
+3. Review + merge the PR (the pull request pipeline is the test gate).
 4. `bash scripts/release-tag.sh` — tags `vX.Y.Z` on the merged commit and
    creates the GitHub Release. The PR's `## Release notes` text goes at the
    top, above GitHub's generated "What's Changed" list, which
    [`.github/release.yml`](.github/release.yml) groups into Features / Fixes /
    Documentation / Chores / Other by PR label (the `release` PR itself is left
-   out). The tag triggers the publish workflows, which stamp the per-version
-   BSL `LICENSE` and publish.
+   out). The tag starts the
+   [publish pipeline](.github/workflows/publish.yml). It runs the three
+   publish workflows in parallel, which stamp the per-version BSL `LICENSE`
+   and publish, and its final `Publish pipeline` job shows whether all three
+   succeeded.
+
+To check a change to the publish workflows without releasing, run the publish
+pipeline by hand from the Actions tab (it needs to be on `main`). A manual run
+is a dry run: it builds everything and runs `npm publish --dry-run`, and pushes
+no image.
+
+**npm trusted publishing:** npm publishes without a token, and checks the
+filename of the workflow that _started_ the run. On npmjs.com, `@boject/cli`
+and `create-boject-cms` must each list `publish.yml` (repository
+`bojectify/boject-cms`) as a trusted publisher. Without it, their publishes
+fail with `ENEEDAUTH`.
 
 To fix a release's notes afterwards: `gh release edit vX.Y.Z --notes-file <file>`.
 

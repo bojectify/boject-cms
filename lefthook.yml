@@ -1,5 +1,6 @@
-# Pre-commit only. Tests run in CI: the required `ci` check (.github/workflows/ci.yml)
-# runs lint, format, typecheck and the full `pnpm test` on every PR (#516).
+# Pre-commit only. Tests run in CI: the pull request pipeline
+# (.github/workflows/pull-request.yml) runs lint, format, typecheck and the full
+# `pnpm test` on every PR (#516).
 pre-commit:
   parallel: true
   jobs:

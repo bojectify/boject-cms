@@ -1,6 +1,6 @@
 # boject-cms
 
-[![CI](https://github.com/bojectify/boject-cms/actions/workflows/ci.yml/badge.svg)](https://github.com/bojectify/boject-cms/actions/workflows/ci.yml)
+[![Pull request pipeline](https://github.com/bojectify/boject-cms/actions/workflows/pull-request.yml/badge.svg)](https://github.com/bojectify/boject-cms/actions/workflows/pull-request.yml)
 [![Release](https://img.shields.io/github/v/release/bojectify/boject-cms?include_prereleases&sort=semver)](https://github.com/bojectify/boject-cms/releases)
 [![License: BUSL-1.1](https://img.shields.io/badge/license-BUSL--1.1-blue.svg)](LICENSE)
 
