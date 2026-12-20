@@ -59,6 +59,17 @@ jobs:
           fi
           pnpm exec tsx scripts/stamp-license.ts packages/create-boject-cms/LICENSE --version "$V"
 
+      # npm rejects even a dry run of a version that's already published, so
+      # a dry run publishes a version that can't exist on npm. Only the
+      # runner's copy of package.json changes.
+      - name: Use a throwaway version for a dry run
+        if: inputs.dry-run
+        working-directory: packages/create-boject-cms
+        run: |
+          BASE="$(node -p "require('./package.json').version.split('-')[0]")"
+          npm pkg set version="$BASE-dryrun.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+          echo "Dry run as $(node -p "require('./package.json').version")"
+
       - name: Skip if this version is already published
         id: published
         working-directory: packages/create-boject-cms
@@ -72,9 +83,8 @@ jobs:
             echo "already=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # A dry run goes ahead even when the version is on npm already.
       - name: Publish
-        if: inputs.dry-run || steps.published.outputs.already == 'false'
+        if: steps.published.outputs.already == 'false'
         working-directory: packages/create-boject-cms
         env:
           DRY_RUN: ${{ inputs.dry-run }}
