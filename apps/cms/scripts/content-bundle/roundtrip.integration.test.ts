@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from '../../generated/prisma/client';
+import { applySchema } from './applySchema';
 import { exportBundle } from './export';
 import { importBundle } from './import';
 import { getTestDatabaseUrl } from '../../test/dbUrl';
@@ -156,6 +158,10 @@ describe('export → import round-trip', () => {
                 type: FIELD_TYPES.RICHTEXT,
                 required: false,
                 order: 1,
+                options: {
+                  targetContentTypeIds: [page.id],
+                  linkTargetContentTypeIds: [page.id],
+                },
               },
             ],
           },
@@ -236,6 +242,13 @@ describe('export → import round-trip', () => {
         contentTypeIdentifier: 'Page',
       };
       expect(oldIds).not.toContain(about.id);
+      const body = await prisma.contentTypeField.findFirstOrThrow({
+        where: { identifier: 'body' },
+      });
+      expect(body.options).toEqual({
+        targetContentTypeIds: [about.contentTypeId],
+        linkTargetContentTypeIds: [about.contentTypeId],
+      });
       expect(welcome.versions[0]!.data).toEqual({
         title: 'Welcome',
         body: richtextBody(ref, {
@@ -244,6 +257,76 @@ describe('export → import round-trip', () => {
           target: null,
           rel: null,
         }),
+      });
+    });
+
+    it("rejects a portable bundle whose allowed link types are another site's ids", async () => {
+      const { bundle, oldIds } = await exportArticle();
+      const article = bundle.contentTypes!.find(
+        (c) => c.identifier === 'Article'
+      )!;
+      const body = article.fields.find((f) => f.identifier === 'body')!;
+      body.options = { linkTargetContentTypeIds: [oldIds[0]!] };
+
+      await expect(
+        importBundle(prisma, bundle, { mode: 'all' })
+      ).rejects.toThrow(
+        `RICHTEXT field "body" targets unknown content type "${oldIds[0]}"`
+      );
+      expect(await prisma.contentType.count()).toBe(0);
+    });
+
+    it('applies an exported schema to another site, then changes nothing', async () => {
+      const { bundle } = await exportArticle();
+
+      expect((await applySchema(prisma, bundle)).changed).toBe(true);
+      const page = await prisma.contentType.findFirstOrThrow({
+        where: { identifier: 'Page' },
+      });
+      const body = await prisma.contentTypeField.findFirstOrThrow({
+        where: { identifier: 'body' },
+      });
+      expect(body.options).toEqual({
+        targetContentTypeIds: [page.id],
+        linkTargetContentTypeIds: [page.id],
+      });
+
+      expect((await applySchema(prisma, bundle)).changed).toBe(false);
+      const pulled = await exportBundle(prisma, {
+        mode: 'schema',
+        portable: true,
+      });
+      expect((await applySchema(prisma, pulled)).changed).toBe(false);
+    });
+
+    it('leaves a deleted content type out of the exported allow-lists', async () => {
+      const deletedId = randomUUID();
+      await prisma.contentType.create({
+        data: {
+          identifier: 'Note',
+          name: 'Note',
+          fields: {
+            create: {
+              identifier: 'body',
+              name: 'Body',
+              type: FIELD_TYPES.RICHTEXT,
+              order: 0,
+              options: {
+                targetContentTypeIds: [deletedId],
+                linkTargetContentTypeIds: [deletedId],
+              },
+            },
+          },
+        },
+      });
+      const bundle = await exportBundle(prisma, {
+        mode: 'schema',
+        portable: true,
+      });
+      expect(bundle.contentTypes![0]!.fields[0]!.options).toEqual({
+        targetContentTypeIds: [],
+        targetContentTypeIdentifiers: [],
+        linkTargetContentTypeIdentifiers: [],
       });
     });
 
