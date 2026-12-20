@@ -69,7 +69,7 @@
     "@prisma/client": "^7.10.1",
     "@types/node": "^24.12.2",
     "@types/pg": "^8.23.1",
-    "@types/semver": "^7.5.8",
+    "@types/semver": "^7.8.0",
     "msw": "^2.13.4",
     "tsup": "^8.3.0",
     "tsx": "^4.23.16",
