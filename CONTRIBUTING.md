@@ -342,7 +342,7 @@ the onboarding flow.
 
 ### Local dev registries
 
-Maintainers who are iterating on the onboarding CLI flow (`create-boject-cms`, `boject-cli`) publish to local Docker and npm registries instead of the public ones. Two sidecar services live in `docker-compose.dev.yml`:
+To try out the image, `create-boject-cms` and `@boject/cli` together before a release, publish them to registries on your own machine. `docker-compose.dev.yml` runs two, reachable only from this machine:
 
 | Service   | Host port | Purpose                                 |
 | --------- | --------- | --------------------------------------- |
@@ -365,26 +365,30 @@ Click **Apply & Restart**. This is a one-time step per machine.
 
 #### Commands
 
-```bash
-pnpm dev:registries:up             # Start both registries in the background
-pnpm dev:registries:down           # Stop them (volumes persist)
-pnpm dev:publish:image             # Build apps/cms and push to localhost:5555/boject/cms:0.0.1-rc.1
-pnpm dev:publish:image:as <ver>    # Build + push the image with an arbitrary tag (for upgrade testing)
-pnpm dev:publish                   # Push the image AND publish create-boject-cms + @boject/cli to verdaccio, all at 0.0.1-rc.1
-pnpm dev:scaffold <dir>            # Scaffold a project using the verdaccio-published scaffolder and local image
-pnpm dev:verify <dir> [--upgrade]  # Boot, assert health + admin login, optionally exercise boject upgrade, tear down
-```
-
-A typical end-to-end loop:
+Run these in a terminal outside the dev container. They need Docker, `curl` and pnpm, and work whether or not you use the container:
 
 ```bash
-pnpm dev:registries:up
-pnpm dev:publish
-pnpm dev:scaffold /tmp/try
-pnpm dev:verify /tmp/try --upgrade
+bash scripts/dev-registry.sh up                        # Start both registries
+bash scripts/dev-registry.sh down                      # Stop them (published versions are kept)
+bash scripts/dev-registry.sh publish                   # Build and publish the image and both npm packages
+bash scripts/dev-registry.sh scaffold <dir>            # Create a project from them
+bash scripts/dev-registry.sh verify <dir> [--upgrade]  # Start it, check it, then remove its containers and data
 ```
 
-`dev:scaffold` accepts an optional `--starter <base|sport|rugby|none>` flag (default `base`). `dev:verify --upgrade` additionally builds + pushes `localhost:5555/boject/cms:0.0.1-rc.2`, runs `boject upgrade` inside the scaffolded project, asserts the compose file was rewritten, and re-polls health.
+A full run:
+
+```bash
+bash scripts/dev-registry.sh publish
+bash scripts/dev-registry.sh scaffold /tmp/try --port 4100
+bash scripts/dev-registry.sh verify /tmp/try --upgrade
+```
+
+- Everything is published as `<version>`, read from the root `package.json`. After a version bump there is nothing else to edit.
+- `scaffold` takes `--starter <web-base|articles|sport|rugby|none>` (default `web-base`) and `--port <n>` (default 4000, which `pnpm dev` also uses). It overwrites a folder only if this script made it.
+- `verify` checks that the site is healthy, the admin can sign in and the starter was applied. `--upgrade` then publishes the same image under the next version, runs `boject upgrade`, and checks again.
+- Without the dev container, `pnpm dev:publish`, `dev:scaffold`, `dev:verify`, `dev:registries:up` and `dev:registries:down` do the same. With it, they print the command to run instead.
+
+Code from npm packages never runs directly on your machine here. Publishing, scaffolding and `boject upgrade` each run in a throwaway container that sees one folder and can't control Docker. Because that code writes the project's compose file, `verify` checks the file before starting it (`scripts/compose-check.mjs`) and refuses anything a new project doesn't need, such as a mount outside the project folder. Don't run `docker compose up` in the project yourself, because that skips the check. If you add something new to the generated compose file, allow it there too.
 
 Data persists across `up`/`down` cycles via named Docker volumes. To start completely clean:
 
@@ -430,6 +434,9 @@ explicit `-rc` tag or manually point `latest` at the current rc
 `boject upgrade` can enumerate tags.
 
 ### Releasing
+
+You need [`gh`](https://cli.github.com) installed and signed in (`gh auth login`),
+with permission to open pull requests and create releases.
 
 All three artifacts (the `ghcr.io/bojectify/boject-cms` image, `@boject/cli`,
 `create-boject-cms`) ship together at **one unified version** on a `vX.Y.Z` tag.

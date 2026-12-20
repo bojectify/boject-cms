@@ -48,6 +48,9 @@ coverage/
 playwright-report/
 test-results/
 
+# Packed npm packages for the local registries (scripts/dev-registry.sh)
+.dev-registry/
+
 # Temporary files
 *.tmp
 .cache/
