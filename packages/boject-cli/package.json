@@ -54,7 +54,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
-    "test:e2e": "vitest run tests/e2e",
+    "test:cli": "vitest run tests/e2e",
     "test:integration": "vitest run --project integration"
   },
   "dependencies": {

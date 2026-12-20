@@ -1,4 +1,5 @@
-import kebabCase from 'lodash/kebabCase';
+// Playwright loads this file in plain Node, which needs the extension.
+import kebabCase from 'lodash/kebabCase.js';
 
 export const paddedIndex = (i: string | number): string =>
   `${i}`.padStart(4, '0');
