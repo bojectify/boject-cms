@@ -323,6 +323,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-bold"
+        aria-label="Bold"
         :color="editor.isActive('bold') ? 'primary' : 'neutral'"
         @click="editor.chain().focus().toggleBold().run()"
       />
@@ -330,6 +331,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-italic"
+        aria-label="Italic"
         :color="editor.isActive('italic') ? 'primary' : 'neutral'"
         @click="editor.chain().focus().toggleItalic().run()"
       />
@@ -337,6 +339,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-heading-1"
+        aria-label="Heading 1"
         :color="
           editor.isActive('heading', { level: 1 }) ? 'primary' : 'neutral'
         "
@@ -346,6 +349,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-heading-2"
+        aria-label="Heading 2"
         :color="
           editor.isActive('heading', { level: 2 }) ? 'primary' : 'neutral'
         "
@@ -355,6 +359,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-heading-3"
+        aria-label="Heading 3"
         :color="
           editor.isActive('heading', { level: 3 }) ? 'primary' : 'neutral'
         "
@@ -364,6 +369,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-list"
+        aria-label="Bullet list"
         :color="editor.isActive('bulletList') ? 'primary' : 'neutral'"
         @click="editor.chain().focus().toggleBulletList().run()"
       />
@@ -371,6 +377,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-list-ordered"
+        aria-label="Numbered list"
         :color="editor.isActive('orderedList') ? 'primary' : 'neutral'"
         @click="editor.chain().focus().toggleOrderedList().run()"
       />
@@ -378,6 +385,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-quote"
+        aria-label="Quote"
         :color="editor.isActive('blockquote') ? 'primary' : 'neutral'"
         @click="editor.chain().focus().toggleBlockquote().run()"
       />
@@ -385,6 +393,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-code"
+        aria-label="Code block"
         :color="editor.isActive('codeBlock') ? 'primary' : 'neutral'"
         @click="editor.chain().focus().toggleCodeBlock().run()"
       />
@@ -392,6 +401,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-table"
+        aria-label="Insert table"
         color="neutral"
         @click="
           editor
@@ -405,6 +415,7 @@ onBeforeUnmount(() => {
         variant="ghost"
         size="xs"
         icon="i-lucide-link"
+        aria-label="Insert external link"
         color="neutral"
         @click="openInsertExternalLink"
       />

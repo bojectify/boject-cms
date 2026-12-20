@@ -181,3 +181,18 @@ export const ChipClickEdit: Story = {
     );
   },
 };
+
+export const ToolbarButtonsAreLabelled: Story = {
+  args: {
+    modelValue: null,
+    targetContentTypeIds: [CT_AUTHOR_UUID],
+    linkTargetContentTypeIds: [CT_AUTHOR_UUID],
+  },
+  play: async ({ canvasElement }) => {
+    const buttons = await within(canvasElement).findAllByRole('button');
+    await expect(buttons).toHaveLength(13);
+    for (const button of buttons) {
+      await expect(button).toHaveAccessibleName();
+    }
+  },
+};
