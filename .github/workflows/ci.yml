@@ -17,7 +17,7 @@ concurrency:
 jobs:
   ci:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:17
@@ -114,7 +114,7 @@ jobs:
   # Did this change touch anything the CMS image is built from? (#499)
   # Any doubt (no usable base commit, a failed diff) counts as "yes".
   changes:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       cms: ${{ steps.filter.outputs.cms }}
     steps:
@@ -167,7 +167,7 @@ jobs:
     # A skipped required check counts as passing, so run whenever `changes`
     # didn't positively say "no image input changed".
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.cms != 'false') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
