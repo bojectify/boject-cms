@@ -8,8 +8,13 @@ services:
   registry:
     image: registry:2
     restart: unless-stopped
+    # 5555 inside too, so `localhost:5555` is also the registry for a container
+    # that shares this one's network (scripts/dev-registry.sh).
+    environment:
+      REGISTRY_HTTP_ADDR: 0.0.0.0:5555
+    # This machine only: both registries accept anonymous publishing.
     ports:
-      - '5555:5000'
+      - '127.0.0.1:5555:5555'
     volumes:
       - registry-data:/var/lib/registry
 
@@ -17,7 +22,7 @@ services:
     image: verdaccio/verdaccio:5
     restart: unless-stopped
     ports:
-      - '4873:4873'
+      - '127.0.0.1:4873:4873'
     volumes:
       - verdaccio-storage:/verdaccio/storage
       - ./docker/verdaccio/config.yaml:/verdaccio/conf/config.yaml:ro
