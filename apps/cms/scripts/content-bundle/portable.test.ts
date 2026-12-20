@@ -20,6 +20,8 @@ import {
   proseMirrorNestedEmbed,
   proseMirrorTwoEmbeds,
   proseMirrorSingleEmbed,
+  storedEntryLink,
+  portableEntryLink,
 } from './portable.fixtures';
 
 describe('encodeRelationRef', () => {
@@ -165,9 +167,11 @@ describe('encode/decodeDataRefs — RICHTEXT embeds', () => {
       content: { content: { attrs: unknown }[] }[];
     };
     const embed = body.content[0]!.content[0]!;
+    // The identifier is what the server stamps on save; API consumers read it.
     expect(embed.attrs).toEqual({
       contentTypeId: 'aaa-uuid-ct',
       entryId: 'post-uuid-1',
+      contentTypeIdentifier: 'BlogPost',
     });
   });
 
@@ -231,5 +235,43 @@ describe('encode/decodeDataRefs — RICHTEXT embeds', () => {
       entryKeysByTypeIdentifier
     );
     expect(original).toEqual(snapshot);
+  });
+});
+
+describe('encode/decodeDataRefs — RICHTEXT entry links (#631)', () => {
+  const encode = (body: unknown) =>
+    encodeDataRefs(
+      { body },
+      richtextFieldTypes,
+      typeIdToIdentifier,
+      entryKeysByTypeIdentifier
+    ).body;
+  const decode = (body: unknown) =>
+    decodeDataRefs(
+      { body },
+      richtextFieldTypes,
+      identifierToTypeId,
+      entryIdByTypeAndKey
+    ).body;
+  const doc = (...content: unknown[]) => ({
+    type: 'doc',
+    content: [{ type: 'paragraph', content }],
+  });
+
+  it('replaces the ids on export and keeps the label, target and rel', () => {
+    expect(encode(doc(storedEntryLink))).toEqual(doc(portableEntryLink));
+  });
+
+  it('restores the link on import', () => {
+    expect(decode(doc(portableEntryLink))).toEqual(doc(storedEntryLink));
+  });
+
+  it('leaves external links alone', () => {
+    const external = doc({
+      type: 'externalLink',
+      attrs: { href: 'https://example.com', label: 'Example' },
+    });
+    expect(encode(external)).toEqual(external);
+    expect(decode(external)).toEqual(external);
   });
 });

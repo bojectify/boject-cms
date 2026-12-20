@@ -44,7 +44,7 @@ export function decodeRelationRef(
   if (!contentTypeId) {
     // Typed (→ HTTP 400 ENTRY_IMPORT_REFERENCE_INVALID) so a dangling ref in a
     // portable bundle surfaces the same clean status + shape as the
-    // non-portable guard (assertNonPortableRefsResolve) rather than an h3 500.
+    // raw-UUID guard (assertEntryRefsResolve) rather than an h3 500.
     throw new EntryImportReferenceError(
       `Cannot decode relation ref: unknown identifier ${ref.contentTypeIdentifier}`
     );
@@ -59,7 +59,8 @@ export function decodeRelationRef(
   return { contentTypeId, entryId };
 }
 
-function mapCmsEmbedAttrs(
+/** Rewrites the attrs of every node that points at an entry. */
+function mapEntryRefAttrs(
   node: unknown,
   transform: (attrs: Record<string, unknown>) => Record<string, unknown>
 ): unknown {
@@ -69,11 +70,11 @@ function mapCmsEmbedAttrs(
     string,
     unknown
   >;
-  if (n.type === 'cmsEmbed') {
+  if (n.type === 'cmsEmbed' || n.type === 'cmsLink') {
     next.attrs = { ...transform((n.attrs ?? {}) as Record<string, unknown>) };
   }
   if (Array.isArray(n.content)) {
-    next.content = n.content.map((c) => mapCmsEmbedAttrs(c, transform));
+    next.content = n.content.map((c) => mapEntryRefAttrs(c, transform));
   }
   return next;
 }
@@ -83,7 +84,7 @@ export function encodeRichtextRefs(
   typeIdToIdentifier: Map<string, string>,
   typeIdentifierToEntryKeys: Map<string, EntryKeyMap>
 ): unknown {
-  return mapCmsEmbedAttrs(value, (attrs) => {
+  return mapEntryRefAttrs(value, (attrs) => {
     // Legacy / unknown-shape attrs (e.g. `embedType`/`embedId` from the old
     // cmsEmbed implementation) pass through untouched so existing bundles
     // remain importable.
@@ -93,18 +94,13 @@ export function encodeRichtextRefs(
     ) {
       return attrs;
     }
+    const { contentTypeId, entryId, ...rest } = attrs;
     const ref = encodeRelationRef(
-      {
-        contentTypeId: attrs.contentTypeId,
-        entryId: attrs.entryId,
-      },
+      { contentTypeId, entryId } as UuidRelationRef,
       typeIdToIdentifier,
       typeIdentifierToEntryKeys
     );
-    return {
-      contentTypeIdentifier: ref.contentTypeIdentifier,
-      entryKey: ref.entryKey,
-    };
+    return { ...rest, ...ref };
   });
 }
 
@@ -113,7 +109,7 @@ export function decodeRichtextRefs(
   identifierToTypeId: Map<string, string>,
   typeIdentifierToKeyToEntry: Map<string, Map<string, string>>
 ): unknown {
-  return mapCmsEmbedAttrs(value, (attrs) => {
+  return mapEntryRefAttrs(value, (attrs) => {
     // Legacy / unknown-shape attrs (e.g. `embedType`/`embedId` from the old
     // cmsEmbed implementation) pass through untouched so existing bundles
     // remain importable.
@@ -123,15 +119,18 @@ export function decodeRichtextRefs(
     ) {
       return attrs;
     }
+    // contentTypeIdentifier stays: the server stamps it on every save, and API
+    // consumers read it.
+    const { entryKey, ...rest } = attrs;
     const uuid = decodeRelationRef(
       {
         contentTypeIdentifier: attrs.contentTypeIdentifier,
-        entryKey: attrs.entryKey,
-      },
+        entryKey,
+      } as PortableRelationRef,
       identifierToTypeId,
       typeIdentifierToKeyToEntry
     );
-    return { contentTypeId: uuid.contentTypeId, entryId: uuid.entryId };
+    return { ...rest, ...uuid };
   });
 }
 

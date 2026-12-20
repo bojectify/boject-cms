@@ -297,7 +297,8 @@ export async function importBundle(
           entryId: string;
           versionIds: string[];
           bundleEntry: BundleEntry;
-          rawDataArrays: Record<string, unknown>[];
+          /** Version data; portable refs are replaced by UUIDs in pass 2. */
+          dataArrays: Record<string, unknown>[];
         }> = [];
 
         const buildVersionCreates = (
@@ -401,7 +402,7 @@ export async function importBundle(
             entryId,
             versionIds,
             bundleEntry: e,
-            rawDataArrays: versionSpecs.map((v) => v.data),
+            dataArrays: versionSpecs.map((v) => v.data),
           });
         }
 
@@ -409,7 +410,7 @@ export async function importBundle(
           for (const {
             versionIds,
             bundleEntry,
-            rawDataArrays,
+            dataArrays,
           } of pendingEntries) {
             const typeId = identifierToTypeId.get(
               bundleEntry.contentTypeIdentifier
@@ -417,11 +418,12 @@ export async function importBundle(
             const fieldTypes = fieldTypesByTypeId.get(typeId) ?? {};
             for (let i = 0; i < versionIds.length; i++) {
               const resolvedData = decodeDataRefs(
-                rawDataArrays[i]!,
+                dataArrays[i]!,
                 fieldTypes,
                 identifierToTypeId,
                 typeIdentifierToKeyToEntry
               );
+              dataArrays[i] = resolvedData;
               await tx.contentEntryVersion.update({
                 where: { id: versionIds[i] },
                 data: {
@@ -430,17 +432,17 @@ export async function importBundle(
               });
             }
           }
-        } else {
-          // Non-portable inserts raw UUID refs verbatim — validate they
-          // resolve (created here or already on the target) so a dangling
-          // reference fails loudly + rolls back instead of persisting silently.
-          await assertNonPortableRefsResolve(
-            tx,
-            pendingEntries,
-            fieldTypesByTypeId,
-            identifierToTypeId
-          );
         }
+        // Any raw UUID ref is stored as it came, so check they all resolve
+        // (created here or already on the target). Otherwise a dangling one
+        // would be saved silently. Non-portable bundles hold only raw UUIDs;
+        // portable ones exported before #631 hold them in entry links.
+        await assertEntryRefsResolve(
+          tx,
+          pendingEntries,
+          fieldTypesByTypeId,
+          identifierToTypeId
+        );
       }
 
       // #393: one coalesced CONTENT_BULK_SYNC per type that received entry
@@ -473,22 +475,22 @@ export async function importBundle(
 }
 
 /**
- * Validate that every cross-entry reference written by a NON-PORTABLE import
- * resolves to an entry that exists after this transaction commits — either an
- * entry this import created/updated or one already on the target. Portable
- * mode does this implicitly via decodeDataRefs (which throws on a miss); the
- * non-portable path inserts raw UUIDs verbatim, so without this a dangling
- * reference persists silently (JSONB has no foreign-key enforcement).
+ * Validate that every cross-entry reference an import wrote resolves to an
+ * entry that exists after this transaction commits — either an entry this
+ * import created/updated or one already on the target. Portable refs were
+ * already resolved by decodeDataRefs (which throws on a miss); raw UUIDs are
+ * inserted verbatim, so without this a dangling reference persists silently
+ * (JSONB has no foreign-key enforcement).
  *
  * Throws EntryImportReferenceError (→ HTTP 400 ENTRY_IMPORT_REFERENCE_INVALID)
  * on the first miss, rolling back the whole transaction. Only the referenced
  * ids are queried (not the entire table).
  */
-async function assertNonPortableRefsResolve(
+async function assertEntryRefsResolve(
   tx: Prisma.TransactionClient,
   pendingEntries: Array<{
     bundleEntry: BundleEntry;
-    rawDataArrays: Record<string, unknown>[];
+    dataArrays: Record<string, unknown>[];
   }>,
   fieldTypesByTypeId: Map<string, Record<string, FieldType>>,
   identifierToTypeId: Map<string, string>
@@ -506,7 +508,7 @@ async function assertNonPortableRefsResolve(
     );
     const fieldTypes = typeId ? (fieldTypesByTypeId.get(typeId) ?? {}) : {};
     const source = `${pending.bundleEntry.contentTypeIdentifier}:${pending.bundleEntry.entryKey}`;
-    for (const data of pending.rawDataArrays) {
+    for (const data of pending.dataArrays) {
       for (const ref of collectEntryRefs(data, fieldTypes)) {
         refs.push({
           source,
