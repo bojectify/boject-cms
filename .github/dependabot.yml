@@ -2,8 +2,8 @@ version: 2
 updates:
   # JavaScript / pnpm workspace — the root pnpm-lock.yaml covers every package
   # (apps/*, packages/*, perf). Security updates are enabled separately in the
-  # repo settings and are intentionally left ungrouped so they stay individually
-  # visible and fast to merge; the grouping below applies only to version updates.
+  # repo settings. The `security` group below puts their minor and patch fixes in
+  # one PR; the other groups apply only to version updates.
   - package-ecosystem: npm
     directory: '/'
     schedule:
@@ -20,8 +20,18 @@ updates:
         update-types:
           - version-update:semver-major
     # Majors are left out of every group, so each one gets its own PR. A
-    # dependency joins the first group it matches, so `nuxt` must stay first.
+    # dependency joins the first group it matches, so `nuxt` must stay ahead of
+    # the other version update groups.
     groups:
+      # Ungrouped, each vulnerable package gets its own PR, and every merge puts
+      # the rest behind `main`.
+      security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
       # nuxt is a dev dependency and nuxt-auth-utils a production one, but the
       # module only loads on a Nuxt version it supports (#566), so the two have
       # to move together.
