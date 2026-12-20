@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { QA_LOGIN_PAGE } from '~/utils/test-config/loginPage.config';
+
 definePageMeta({ layout: 'auth' });
 
 const { fetch: fetchSession } = useUserSession();
@@ -46,6 +48,7 @@ async function login() {
           v-model="email"
           type="email"
           placeholder="admin@example.com"
+          :data-testid="QA_LOGIN_PAGE.EMAIL"
           required
           class="w-full"
         />
@@ -56,6 +59,7 @@ async function login() {
           v-model="password"
           type="password"
           placeholder="Password"
+          :data-testid="QA_LOGIN_PAGE.PASSWORD"
           required
           class="w-full"
         />
@@ -63,7 +67,14 @@ async function login() {
 
       <p v-if="error" class="text-sm text-red-500">{{ error }}</p>
 
-      <UButton type="submit" block :loading="loading"> Sign in </UButton>
+      <UButton
+        type="submit"
+        block
+        :loading="loading"
+        :data-testid="QA_LOGIN_PAGE.SUBMIT"
+      >
+        Sign in
+      </UButton>
     </form>
   </UCard>
 </template>

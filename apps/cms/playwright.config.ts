@@ -5,6 +5,8 @@ import { defineConfig, devices } from 'playwright/test';
 // variables.
 export default defineConfig({
   testDir: './e2e',
+  // Resolves `~/` without Nuxt's generated tsconfig, which CI doesn't have here.
+  tsconfig: './e2e/tsconfig.json',
   testMatch: '**/*.e2e.ts',
   outputDir: './test-results',
   forbidOnly: !!process.env.CI,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { NavigationMenuItem, DropdownMenuItem } from '@nuxt/ui';
+import { QA_DEFAULT_LAYOUT } from '~/utils/test-config/defaultLayout.config';
 
 const { user, clear } = useUserSession();
 
@@ -14,7 +15,12 @@ async function logout() {
 }
 
 const navItems: NavigationMenuItem[] = [
-  { label: 'All Content', icon: 'i-lucide-layout-grid', to: '/' },
+  {
+    label: 'All Content',
+    icon: 'i-lucide-layout-grid',
+    to: '/',
+    'data-testid': QA_DEFAULT_LAYOUT.ALL_CONTENT_LINK,
+  },
   { label: 'Webhooks', icon: 'i-lucide-webhook', to: '/webhooks' },
 ];
 
@@ -59,6 +65,7 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => [
       label: 'Logout',
       icon: 'i-lucide-log-out',
       onSelect: logout,
+      'data-testid': QA_DEFAULT_LAYOUT.LOGOUT,
     },
   ],
 ]);
@@ -89,6 +96,7 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => [
                 color="neutral"
                 variant="ghost"
                 aria-label="Account menu"
+                :data-testid="QA_DEFAULT_LAYOUT.ACCOUNT_MENU"
                 class="rounded-full p-0"
               >
                 <UAvatar :alt="fullName" size="xl" />

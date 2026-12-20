@@ -1,18 +1,25 @@
 import { expect, test } from 'playwright/test';
+import { QA_DEFAULT_LAYOUT } from '~/utils/test-config/defaultLayout.config';
 import { signIn } from './helpers';
 
 test('signs in, stays signed in after a reload, and logs out', async ({
   page,
 }) => {
+  const allContent = page.getByTestId(QA_DEFAULT_LAYOUT.ALL_CONTENT_LINK);
+  const accountMenu = page.getByTestId(QA_DEFAULT_LAYOUT.ACCOUNT_MENU);
+
   await signIn(page);
-  await expect(page.getByRole('link', { name: 'All Content' })).toBeVisible();
+  await expect(allContent).toBeVisible();
 
   await page.reload();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('link', { name: 'All Content' })).toBeVisible();
+  await expect(allContent).toBeVisible();
 
-  await page.getByRole('button', { name: 'Account menu' }).press('Enter');
-  await page.getByRole('menuitem', { name: 'Logout' }).click();
+  // Keyboard and screen reader users need a real, labelled button to log out.
+  await expect(accountMenu).toHaveRole('button');
+  await expect(accountMenu).toHaveAccessibleName('Account menu');
+  await accountMenu.press('Enter');
+  await page.getByTestId(QA_DEFAULT_LAYOUT.LOGOUT).click();
   await expect(page).toHaveURL('/login');
 
   await page.goto('/webhooks');

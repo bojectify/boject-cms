@@ -77,7 +77,7 @@ export default defineNuxtConfig({
         '@internationalized/date',
         'dayjs',
         'dayjs/plugin/relativeTime',
-        'lodash/kebabCase',
+        'lodash/kebabCase.js',
         'lowlight',
         'vuedraggable',
         'zod',
