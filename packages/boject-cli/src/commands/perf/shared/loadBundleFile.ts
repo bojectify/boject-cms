@@ -27,7 +27,8 @@ export async function loadBundleFile(path: string): Promise<Bundle> {
       `Bundle JSON parse error in ${path}: ${(err as Error).message}`
     );
   }
-  const result = validateBundle(parsed);
+  // Seeding generates its own entries, so the bundle's don't matter.
+  const result = validateBundle(parsed, { entryValues: false });
   if (!result.ok) {
     const messages = result.errors
       .map((e) => `  ${e.path}: ${e.message}`)

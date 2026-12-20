@@ -4504,6 +4504,28 @@ describe('Content Entry endpoints', async () => {
       expect(created.data.state).toBe('draft');
     });
 
+    it('does not fill a required default on update', async () => {
+      const cookie = await getSessionCookie();
+      const headers = {
+        cookie,
+        'Content-Type': 'application/json',
+        'X-Forwarded-For': '203.0.113.77',
+      };
+      const title = `Defaults update ${Date.now()}`;
+      const created = await $fetch<EntryResponse>('/api/entries', {
+        method: 'POST',
+        headers,
+        body: { contentTypeId: defaultsCtId, data: { title } },
+      });
+      const res = await fetch(`/api/entries/${created.id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ data: { title } }),
+      });
+      expect(res.status).toBe(400);
+      expect((await res.json()).statusMessage).toBe('Qty is required');
+    });
+
     it('a NUMBER default satisfies a required field omitted from the payload', async () => {
       const cookie = await getSessionCookie();
       const res = await fetch('/api/entries', {

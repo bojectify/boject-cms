@@ -37,6 +37,7 @@ import {
   lowercaseTypeBundle,
 } from './applySchema.integration.fixtures';
 import { SchemaApplyValidationError } from './applySchemaErrors';
+import { entry, version } from './bundleFactories';
 
 const url = getTestDatabaseUrl();
 const adapter = new PrismaPg({ connectionString: url });
@@ -67,6 +68,19 @@ describe('applySchema', () => {
   afterAll(async () => {
     await reset();
     await prisma.$disconnect();
+  });
+
+  it('applies a schema whose bundle carries an entry with a bad value (#498)', async () => {
+    // Schema apply never writes entries, so a bad one mustn't stop a site booting.
+    const result = await applySchema(prisma, {
+      ...articleTitleOnly,
+      entries: [
+        entry('Article', 'bad', {
+          versions: [version(CONTENT_STATUSES.DRAFT, { data: { title: 5 } })],
+        }),
+      ],
+    });
+    expect(result.changed).toBe(true);
   });
 
   describe('happy path — no-op', () => {

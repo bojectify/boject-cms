@@ -8,7 +8,7 @@
 // original inline literals were likewise untyped and cast to `never` only at
 // the (now removed) call site.
 import { ct, entry, field, makeBundle, version } from './bundleFactories';
-import type { Bundle, BundleContentType } from './types';
+import type { Bundle, BundleContentType, BundleEntryVersion } from './types';
 import { BUNDLE_VERSION } from './types';
 import { FIELD_TYPES } from '../../utils/fieldTypes';
 import {
@@ -440,3 +440,25 @@ export const bundleEntriesOnlyLowercaseType = {
     },
   ],
 };
+
+/** One Article (#498): required title, NUMBER rating, required BOOLEAN live defaulting to false. */
+export function ratedArticle(versions: BundleEntryVersion[]): Bundle {
+  return makeBundle({
+    contentTypes: [
+      ct('Article', {}, [
+        field('title', FIELD_TYPES.ENTRY_TITLE, {
+          name: 'Title',
+          required: true,
+        }),
+        field('rating', FIELD_TYPES.NUMBER, { name: 'Rating', order: 1 }),
+        field('live', FIELD_TYPES.BOOLEAN, {
+          name: 'Live',
+          order: 2,
+          required: true,
+          options: { default: false },
+        }),
+      ]),
+    ],
+    entries: [entry('Article', 'spring-launch', { versions })],
+  });
+}

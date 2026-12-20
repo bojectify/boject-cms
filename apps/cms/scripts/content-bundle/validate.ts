@@ -15,7 +15,11 @@ import {
 } from '../../utils/identifiers';
 import { isReservedFieldIdentifier } from '../../utils/reservedFieldIdentifiers';
 import { isObject } from '../../utils/isObject';
-import { jsonFieldValueError } from '../../utils/jsonFieldValue';
+import {
+  entryFieldProblems,
+  fillRequiredDefaults,
+  type EntryFieldDef,
+} from '../../utils/entryFieldValues';
 import type {
   Bundle,
   BundleContentType,
@@ -27,7 +31,14 @@ import type {
 } from './types';
 import { BUNDLE_VERSION } from './types';
 
-export function validateBundle(bundle: unknown): ValidationResult {
+/**
+ * Check a bundle's structure and, unless `entryValues` is false, that entry
+ * values fit their fields. Callers that never write entries turn values off.
+ */
+export function validateBundle(
+  bundle: unknown,
+  options: { entryValues?: boolean } = {}
+): ValidationResult {
   const errors: ValidationError[] = [];
 
   if (!isObject(bundle)) {
@@ -89,18 +100,18 @@ export function validateBundle(bundle: unknown): ValidationResult {
         }
         set.add(e.entryKey);
       }
-
-      // JSON field values (#497) can only be checked when the bundle declares
-      // its content types; entries-only bundles are checked at import time.
-      if (Array.isArray(b.contentTypes) && b.contentTypes.length > 0) {
-        errors.push(
-          ...validateJsonFieldValues(
-            b.entries,
-            jsonFieldsByTypeFromBundle(b.contentTypes)
-          )
-        );
-      }
     }
+  }
+
+  // Values make sense only once the structure is sound, and only for content
+  // types in the bundle; import checks the rest against the target (#498).
+  if (errors.length === 0 && options.entryValues !== false) {
+    const { contentTypes = [], entries = [], portable } = b as Bundle;
+    const fieldsByType = new Map(
+      contentTypes.map((t) => [t.identifier, t.fields])
+    );
+    const problems = validateEntryValues(entries, fieldsByType, portable);
+    return { ok: problems.length === 0, errors: problems };
   }
 
   return { ok: errors.length === 0, errors };
@@ -353,66 +364,42 @@ function validateEntryVersion(
 }
 
 /**
- * Maps each content-type identifier in `contentTypes` to the identifiers of
- * its JSON fields (#497). Malformed content types / fields are skipped — the
- * structural validators report those separately.
+ * Checks every version of every entry against its content type's fields (#498).
+ * Entries whose type isn't in `fieldsByType` can't be checked and are skipped.
+ * Expects structurally valid entries. A required field that is absent but has a
+ * default is fine, because import fills it in.
  */
-export function jsonFieldsByTypeFromBundle(
-  contentTypes: readonly unknown[]
-): Map<string, Set<string>> {
-  const map = new Map<string, Set<string>>();
-  for (const ct of contentTypes) {
-    if (!isObject(ct)) continue;
-    const c = ct as Partial<BundleContentType>;
-    if (typeof c.identifier !== 'string' || !Array.isArray(c.fields)) continue;
-    const jsonFields = new Set<string>();
-    for (const f of c.fields) {
-      if (
-        isObject(f) &&
-        (f as BundleField).type === FIELD_TYPES.JSON &&
-        typeof (f as BundleField).identifier === 'string'
-      ) {
-        jsonFields.add((f as BundleField).identifier);
-      }
-    }
-    map.set(c.identifier, jsonFields);
-  }
-  return map;
+export function validateEntryValues(
+  entries: readonly BundleEntry[],
+  fieldsByType: ReadonlyMap<string, readonly EntryFieldDef[]>,
+  portable: boolean
+): ValidationError[] {
+  return entries.flatMap((entry) => {
+    const fields = fieldsByType.get(entry.contentTypeIdentifier);
+    if (!fields) return [];
+    const labels = versionLabels(entry.versions);
+    return entry.versions.flatMap((version, i) =>
+      entryFieldProblems(fillRequiredDefaults(version.data, fields), fields, {
+        portable,
+      }).map(({ message }) => ({
+        path: `${entry.contentTypeIdentifier} "${entry.entryKey}" (${labels[i]})`,
+        message,
+      }))
+    );
+  });
 }
 
-/**
- * Checks every JSON-typed value in `entries` against the shared JSON field
- * rule (#497). `jsonFieldsByType` maps content-type identifier → JSON field
- * identifiers. `null`/`undefined` values are empty and skipped; malformed
- * entries/versions are skipped (reported by the structural validators).
- */
-export function validateJsonFieldValues(
-  entries: readonly unknown[],
-  jsonFieldsByType: ReadonlyMap<string, ReadonlySet<string>>
-): ValidationError[] {
-  const errors: ValidationError[] = [];
-  entries.forEach((e, i) => {
-    if (!isObject(e)) return;
-    const entry = e as Partial<BundleEntry>;
-    if (typeof entry.contentTypeIdentifier !== 'string') return;
-    const jsonFields = jsonFieldsByType.get(entry.contentTypeIdentifier);
-    if (!jsonFields || jsonFields.size === 0 || !Array.isArray(entry.versions))
-      return;
-    entry.versions.forEach((v, j) => {
-      if (!isObject(v) || !isObject((v as BundleEntryVersion).data)) return;
-      const data = (v as BundleEntryVersion).data;
-      for (const fieldId of jsonFields) {
-        const value = data[fieldId];
-        if (value === null || value === undefined) continue;
-        const message = jsonFieldValueError(value);
-        if (message) {
-          errors.push({
-            path: `entries[${i}].versions[${j}].data.${fieldId}`,
-            message,
-          });
-        }
-      }
-    });
+/** Each version's status, numbered when an entry has several with that status. */
+function versionLabels(versions: readonly BundleEntryVersion[]): string[] {
+  const total = new Map<string, number>();
+  for (const { status } of versions) {
+    total.set(status, (total.get(status) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return versions.map(({ status }) => {
+    const n = (seen.get(status) ?? 0) + 1;
+    seen.set(status, n);
+    const of = total.get(status)!;
+    return of > 1 ? `${status}, ${n} of ${of}` : status;
   });
-  return errors;
 }

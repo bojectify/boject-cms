@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { validateBundle } from '../../vendor/validateBundle.js';
 import type { Bundle } from '../../vendor/contentBundleTypes.js';
 
@@ -48,5 +49,23 @@ export async function runEntriesValidate(
   const n = bundle.entries?.length ?? 0;
   params.stdout('✓ Bundle valid');
   params.stdout(`  ${n} entr${n === 1 ? 'y' : 'ies'}`);
+
+  const known = new Set(bundle.contentTypes?.map((t) => t.identifier));
+  const unchecked = new Set(
+    bundle.entries
+      ?.map((e) => e.contentTypeIdentifier)
+      .filter((identifier) => !known.has(identifier))
+  );
+  if (unchecked.size > 0) {
+    params.stdout(
+      known.size === 0
+        ? '  Field values not checked: this bundle has no content types.'
+        : `  Field values not checked for ${[...unchecked].join(', ')}: not in this bundle's content types.`
+    );
+    // Absolute, because import resolves paths against the project's config file.
+    params.stdout(
+      `  Run \`boject entries import "${resolve(params.path)}" --dry-run\` to check them against your CMS.`
+    );
+  }
   return { exitCode: 0 };
 }

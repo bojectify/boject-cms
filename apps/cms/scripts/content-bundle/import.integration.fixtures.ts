@@ -10,7 +10,8 @@
 // ids as parameters: baking a fresh uuid into a module const would compute one
 // id at import time and share it across every test.
 import { randomUUID } from 'node:crypto';
-import type { Bundle } from './types';
+import type { ContentStatus } from '#prisma';
+import type { Bundle, BundleField } from './types';
 import { FIELD_TYPES } from '../../utils/fieldTypes';
 import { CONTENT_STATUSES } from '../../utils/contentStatus';
 import { ct, entry, field, makeBundle, version } from './bundleFactories';
@@ -691,4 +692,66 @@ export const cryptogramStaleSchemaStringKey: Bundle = makeBundle({
     ]),
   ],
   entries: [cryptogramEntry('puzzle-stale', 'b=e,c=d')],
+});
+
+// --- Entry field values (#498) ---
+
+const titleField = field('title', FIELD_TYPES.ENTRY_TITLE, {
+  name: 'Title',
+  required: true,
+});
+const ratingField = field('rating', FIELD_TYPES.NUMBER, {
+  name: 'Rating',
+  order: 1,
+});
+
+/** Schema-only Article: title, NUMBER rating and any extra fields. */
+export function ratedSchema(...extra: BundleField[]): Bundle {
+  return makeBundle({
+    contentTypes: [ct('Article', {}, [titleField, ratingField, ...extra])],
+  });
+}
+
+/** Entries-only bundle: one Article per `[key, data, status]`. */
+export function ratedEntries(
+  ...rows: Array<[string, Record<string, unknown>, ContentStatus?]>
+): Bundle {
+  return makeBundle({
+    entries: rows.map(([key, data, status = CONTENT_STATUSES.DRAFT]) =>
+      entry('Article', key, {
+        versions: [version(status, { data: { title: key, ...data } })],
+      })
+    ),
+  });
+}
+
+/** An Article whose `page` field allows only Page, pointing at a Tag. */
+export const relationToWrongType: Bundle = makeBundle({
+  contentTypes: [
+    ct('Page', {}, [titleField]),
+    ct('Tag', {}, [titleField]),
+    ct('Article', {}, [
+      titleField,
+      field('page', FIELD_TYPES.RELATION, {
+        name: 'Page',
+        order: 1,
+        options: { targetContentTypeIdentifiers: ['Page'] },
+      }),
+    ]),
+  ],
+  entries: [
+    entry('Tag', 'news', {
+      versions: [version(CONTENT_STATUSES.DRAFT, { data: { title: 'news' } })],
+    }),
+    entry('Article', 'launch', {
+      versions: [
+        version(CONTENT_STATUSES.DRAFT, {
+          data: {
+            title: 'launch',
+            page: { contentTypeIdentifier: 'Tag', entryKey: 'news' },
+          },
+        }),
+      ],
+    }),
+  ],
 });

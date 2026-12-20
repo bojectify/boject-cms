@@ -12,14 +12,14 @@ import type {
   ImportResult,
   OnConflict,
 } from './types';
-import {
-  jsonFieldsByTypeFromBundle,
-  validateBundle,
-  validateJsonFieldValues,
-} from './validate';
-import { resolveTargets } from './fieldTargets';
+import { validateBundle, validateEntryValues } from './validate';
+import { exportTargets, resolveTargets } from './fieldTargets';
 import { decodeDataRefs } from './portable';
 import { FIELD_TYPES } from '../../utils/fieldTypes';
+import {
+  fillRequiredDefaults,
+  type EntryFieldDef,
+} from '../../utils/entryFieldValues';
 import { planEntryImport } from './planEntryImport';
 import { collectEntryRefs } from './collectEntryRefs';
 import {
@@ -78,7 +78,8 @@ export async function importBundle(
   bundle: Bundle,
   options: ImportOptions
 ): Promise<ImportResult> {
-  const validation = validateBundle(bundle);
+  // Values are checked below, against the target's fields.
+  const validation = validateBundle(bundle, { entryValues: false });
   if (!validation.ok) {
     throw new BundleImportValidationError(validation.errors);
   }
@@ -111,9 +112,7 @@ export async function importBundle(
       const fieldTypesByTypeId = new Map<string, Record<string, FieldType>>();
       const affectedTypeIdentifiers = new Set<string>();
 
-      const existingTypes = await tx.contentType.findMany({
-        include: { fields: true },
-      });
+      const existingTypes = await findTypes(tx);
       for (const ct of existingTypes) {
         identifierToTypeId.set(ct.identifier, ct.id);
         const fieldTypes: Record<string, FieldType> = {};
@@ -121,37 +120,6 @@ export async function importBundle(
         fieldTypesByTypeId.set(ct.id, fieldTypes);
       }
 
-      // JSON field values (#497): checked against the field types entries are
-      // actually written under. The target DB is authoritative for every
-      // identifier that already exists (an `entries`-mode import never applies
-      // the bundle's schema, and `all` mode throws on an existing identifier);
-      // bundle-declared types only cover identifiers being created. Throws
-      // before any entry write; the transaction rolls back.
-      if (wantsEntries && bundle.entries && bundle.entries.length > 0) {
-        const jsonFieldsByType = jsonFieldsByTypeFromBundle(
-          existingTypes.map((t) => ({
-            identifier: t.identifier,
-            fields: t.fields.map((f) => ({
-              identifier: f.identifier,
-              type: f.type,
-            })),
-          }))
-        );
-        for (const [identifier, fields] of jsonFieldsByTypeFromBundle(
-          bundle.contentTypes ?? []
-        )) {
-          if (!jsonFieldsByType.has(identifier)) {
-            jsonFieldsByType.set(identifier, fields);
-          }
-        }
-        const jsonErrors = validateJsonFieldValues(
-          bundle.entries,
-          jsonFieldsByType
-        );
-        if (jsonErrors.length > 0) {
-          throw new BundleImportValidationError(jsonErrors);
-        }
-      }
       const existingEntries = await tx.contentEntry.findMany();
       for (const entry of existingEntries) {
         const ident = existingTypes.find(
@@ -255,9 +223,32 @@ export async function importBundle(
       }
 
       if (wantsEntries && bundle.entries) {
+        // Check every entry against the fields it will be stored under, before
+        // writing any (#498).
+        const fieldsByType = entryFieldsByType(
+          wantsSchema ? await findTypes(tx) : existingTypes
+        );
+        const errors = validateEntryValues(
+          bundle.entries,
+          fieldsByType,
+          bundle.portable
+        );
+        if (errors.length > 0) throw new BundleImportValidationError(errors);
+
+        const entries = bundle.entries.map((e) => ({
+          ...e,
+          versions: e.versions.map((v) => ({
+            ...v,
+            data: fillRequiredDefaults(
+              v.data,
+              fieldsByType.get(e.contentTypeIdentifier) ?? []
+            ),
+          })),
+        }));
+
         const { plans } = planEntryImport(
           typeIdentifierToKeyToEntry,
-          bundle,
+          { ...bundle, entries },
           identifierToTypeId,
           onConflict
         );
@@ -441,6 +432,37 @@ export async function importBundle(
   }
 
   return captured;
+}
+
+/** Every content type on the target, with its fields in order. */
+function findTypes(tx: Prisma.TransactionClient) {
+  return tx.contentType.findMany({
+    include: { fields: { orderBy: { order: 'asc' } } },
+  });
+}
+
+/**
+ * Content type identifier → fields, for `validateEntryValues`. Allowed targets
+ * are listed both by id and by identifier, to suit either kind of bundle.
+ */
+function entryFieldsByType(
+  types: Awaited<ReturnType<typeof findTypes>>
+): Map<string, EntryFieldDef[]> {
+  const typeIdToIdentifier = new Map(types.map((t) => [t.id, t.identifier]));
+  return new Map(
+    types.map((t) => [
+      t.identifier,
+      t.fields.map((f) => ({
+        ...f,
+        options: exportTargets(
+          f.type,
+          f.options as Record<string, unknown> | null,
+          typeIdToIdentifier,
+          false
+        ),
+      })),
+    ])
+  );
 }
 
 /**
