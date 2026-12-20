@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../generated/prisma/client';
-import { importBundle } from './import';
+import { importBundle, type ImportOptions } from './import';
 import { exportBundle } from './export';
 import { BundleImportValidationError } from './importErrors';
 import type { Bundle } from './types';
+import { field } from './bundleFactories';
 import { getTestDatabaseUrl } from '../../test/dbUrl';
 import { FIELD_TYPES } from '../../utils/fieldTypes';
 import { CONTENT_STATUSES } from '../../utils/contentStatus';
@@ -180,8 +181,8 @@ describe('importBundle', () => {
       }).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(BundleImportValidationError);
       expect((err as BundleImportValidationError).errors[0]).toStrictEqual({
-        path: 'entries[1].versions[0].data.key',
-        message: 'must be a JSON object or array',
+        path: 'Cryptogram "puzzle-bad" (PUBLISHED)',
+        message: 'Key must be a JSON object or array',
       });
       expect(await prisma.contentEntry.count()).toBe(0);
     });
@@ -196,10 +197,126 @@ describe('importBundle', () => {
       ).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(BundleImportValidationError);
       expect((err as BundleImportValidationError).errors[0]).toStrictEqual({
-        path: 'entries[0].versions[0].data.key',
-        message: 'must be a JSON object or array',
+        path: 'Cryptogram "puzzle-stale" (PUBLISHED)',
+        message: 'Key must be a JSON object or array',
       });
       expect(await prisma.contentEntry.count()).toBe(0);
+    });
+  });
+
+  describe('entry field values (#498)', () => {
+    /** The errors an entries-mode import reports; nothing may be written. */
+    async function importErrors(
+      bundle: Bundle,
+      options: Partial<ImportOptions> = {}
+    ) {
+      const before = await prisma.contentEntry.count();
+      const err = await importBundle(prisma, bundle, {
+        mode: 'entries',
+        ...options,
+      }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(BundleImportValidationError);
+      expect(await prisma.contentEntry.count()).toBe(before);
+      return (err as BundleImportValidationError).errors;
+    }
+
+    const live = field('live', FIELD_TYPES.BOOLEAN, {
+      name: 'Live',
+      order: 2,
+      required: true,
+      options: { default: false },
+    });
+    const summary = field('summary', FIELD_TYPES.TEXT, {
+      name: 'Summary',
+      order: 2,
+      required: true,
+    });
+    const twoBad = [
+      { path: 'Article "a" (DRAFT)', message: 'Rating must be a number' },
+      { path: 'Article "c" (DRAFT)', message: 'Title is required' },
+    ];
+    const twoBadEntries = fx.ratedEntries(
+      ['a', { rating: 'x' }],
+      ['b', { rating: 1 }],
+      ['c', { title: null }]
+    );
+
+    it('reports every problem and writes nothing', async () => {
+      await importBundle(prisma, fx.ratedSchema(), { mode: 'schema' });
+      expect(await importErrors(twoBadEntries)).toEqual(twoBad);
+    });
+
+    it('reports the same problems in a dry run', async () => {
+      await importBundle(prisma, fx.ratedSchema(), { mode: 'schema' });
+      expect(await importErrors(twoBadEntries, { dryRun: true })).toEqual(
+        twoBad
+      );
+    });
+
+    it('stores the default of a required field added after the export', async () => {
+      await importBundle(prisma, fx.ratedSchema(live), { mode: 'schema' });
+      await importBundle(prisma, fx.ratedEntries(['a', { rating: 1 }]), {
+        mode: 'entries',
+      });
+      const stored = await prisma.contentEntryVersion.findFirstOrThrow();
+      expect(stored.data).toEqual({ title: 'a', rating: 1, live: false });
+    });
+
+    it('rejects a missing required field that has no default', async () => {
+      await importBundle(prisma, fx.ratedSchema(summary), { mode: 'schema' });
+      expect(await importErrors(fx.ratedEntries(['a', {}]))).toEqual([
+        { path: 'Article "a" (DRAFT)', message: 'Summary is required' },
+      ]);
+    });
+
+    it('checks archived versions', async () => {
+      await importBundle(prisma, fx.ratedSchema(), { mode: 'schema' });
+      expect(
+        await importErrors(
+          fx.ratedEntries(['a', { rating: 'x' }, CONTENT_STATUSES.ARCHIVED])
+        )
+      ).toEqual([
+        { path: 'Article "a" (ARCHIVED)', message: 'Rating must be a number' },
+      ]);
+    });
+
+    it('checks entries that on-conflict=skip would skip', async () => {
+      await importBundle(prisma, fx.ratedSchema(), { mode: 'schema' });
+      await importBundle(prisma, fx.ratedEntries(['a', {}]), {
+        mode: 'entries',
+      });
+      expect(
+        await importErrors(fx.ratedEntries(['a', { rating: 'x' }]), {
+          onConflict: 'skip',
+        })
+      ).toHaveLength(1);
+    });
+
+    it("goes by the target's fields, not the bundle's copy, in entries mode", async () => {
+      await importBundle(prisma, fx.ratedSchema(), { mode: 'schema' });
+      // The bundle's own schema would reject this: it has no summary.
+      await importBundle(
+        prisma,
+        { ...fx.ratedSchema(summary), ...fx.ratedEntries(['a', {}]) },
+        { mode: 'entries' }
+      );
+      expect(await prisma.contentEntry.count()).toBe(1);
+    });
+
+    it('rejects a relation to a content type the field does not allow', async () => {
+      const expected = [
+        {
+          path: 'Article "launch" (DRAFT)',
+          message:
+            'Page references a content type that is not allowed for this field (contentType: Tag)',
+        },
+      ];
+      // Types created by this import, then types already on the target.
+      expect(
+        await importErrors(fx.relationToWrongType, { mode: 'all' })
+      ).toEqual(expected);
+      await importBundle(prisma, fx.relationToWrongType, { mode: 'schema' });
+      expect(await importErrors(fx.relationToWrongType)).toEqual(expected);
     });
   });
 

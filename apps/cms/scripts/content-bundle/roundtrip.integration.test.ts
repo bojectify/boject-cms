@@ -330,6 +330,43 @@ describe('export → import round-trip', () => {
       });
     });
 
+    it('imports entry links exported as ids back into the same site', async () => {
+      // What exports before #631 look like.
+      const { bundle } = await exportArticle();
+      await importBundle(prisma, bundle, { mode: 'all' });
+      const about = await prisma.contentEntry.findFirstOrThrow({
+        where: { entryKey: 'about' },
+      });
+      const body = bundle
+        .contentTypes!.find((t) => t.identifier === 'Article')!
+        .fields.find((f) => f.identifier === 'body')!;
+      body.options = {
+        targetContentTypeIdentifiers: ['Page'],
+        linkTargetContentTypeIds: [about.contentTypeId],
+      };
+      const link = { contentTypeId: about.contentTypeId, entryId: about.id };
+      bundle.entries!.find(
+        (e) => e.entryKey === 'welcome'
+      )!.versions[0]!.data.body = richtextBody(
+        { contentTypeIdentifier: 'Page', entryKey: 'about' },
+        link
+      );
+
+      await importBundle(prisma, bundle, {
+        mode: 'entries',
+        onConflict: 'replace',
+      });
+
+      const welcome = await prisma.contentEntry.findFirstOrThrow({
+        where: { entryKey: 'welcome' },
+        include: { versions: true },
+      });
+      expect(welcome.versions[0]!.data).toEqual({
+        title: 'Welcome',
+        body: richtextBody({ ...link, contentTypeIdentifier: 'Page' }, link),
+      });
+    });
+
     it("rejects a portable bundle whose links still hold another site's ids", async () => {
       // What exports before #631 look like.
       const { bundle, oldIds, link } = await exportArticle();
@@ -342,7 +379,7 @@ describe('export → import round-trip', () => {
       await expect(
         importBundle(prisma, bundle, { mode: 'all' })
       ).rejects.toThrow(
-        `Entry "Article:welcome" field "body" references missing entry ${oldIds[0]}:${oldIds[1]}`
+        `Article "welcome" (PUBLISHED): Body: Entry link references a content type that is not allowed for this field (contentTypeId: ${oldIds[0]}).`
       );
       expect(await prisma.contentEntry.count()).toBe(0);
     });

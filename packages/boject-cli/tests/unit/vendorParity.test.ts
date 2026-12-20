@@ -20,14 +20,6 @@ const REPO_ROOT = resolve(HERE, '..', '..', '..', '..');
 const CANONICAL_DIR = 'apps/cms/scripts/content-bundle';
 const VENDOR_DIR = 'packages/boject-cli/src/vendor';
 
-// The CMS imports this from apps/cms/utils/isObject; the vendored validator
-// defines it locally so the CLI copy stays self-contained.
-const VENDORED_IS_OBJECT = [
-  'function isObject(value: unknown): value is Record<string, unknown> {',
-  "  return typeof value === 'object' && value !== null && !Array.isArray(value);",
-  '}',
-].join('\n');
-
 // The import planner's types: used only by the CMS importer, never by the CLI.
 const CANONICAL_IMPORT_PLAN_TYPES = [
   "export const ON_CONFLICT_VALUES = ['fail', 'skip', 'replace'] as const;",
@@ -63,7 +55,10 @@ const PAIRS: Array<{
   {
     canonical: `${CANONICAL_DIR}/validate.ts`,
     vendored: `${VENDOR_DIR}/validateBundle.ts`,
-    allowances: { vendoredOnly: [VENDORED_IS_OBJECT] },
+  },
+  {
+    canonical: 'apps/cms/utils/entryFieldValues.ts',
+    vendored: `${VENDOR_DIR}/entryFieldValues.ts`,
   },
   {
     canonical: `${CANONICAL_DIR}/planSchema.ts`,

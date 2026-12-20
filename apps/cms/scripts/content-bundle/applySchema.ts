@@ -163,7 +163,8 @@ export async function applySchema(
   bundle: Bundle,
   options: ApplySchemaOptions = {}
 ): Promise<ApplySchemaResult> {
-  const validation = validateBundle(bundle);
+  // Entries in the bundle aren't written here, so a bad one mustn't block it.
+  const validation = validateBundle(bundle, { entryValues: false });
   if (!validation.ok) {
     throw new SchemaApplyValidationError(validation.errors);
   }

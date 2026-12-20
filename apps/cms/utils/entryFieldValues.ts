@@ -1,8 +1,7 @@
 // The rules for what an entry may hold in each field type (#498), shared by the
 // entry API, bundle import and the CLI. Pure module: it runs under tsx at
 // Docker boot and is copied into the CLI, so it may only import other pure
-// modules — keep packages/boject-cli/src/vendor/entryFieldValues.ts
-// byte-identical.
+// modules. Mirror changes in packages/boject-cli/src/vendor/entryFieldValues.ts.
 
 import { FIELD_TYPES } from './fieldTypes';
 import { isObject } from './isObject';

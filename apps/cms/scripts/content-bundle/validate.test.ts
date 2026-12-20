@@ -16,6 +16,7 @@ import {
   bundleWithIdentifiers,
   IDENTIFIER_CASES,
   identifierCaseMessage,
+  ratedArticle,
   bundleV1FlatEntry,
   bundleV2VersionedEntry,
   bundleVersionNinetyNine,
@@ -23,6 +24,7 @@ import {
   bundleWithVersions,
   validBundle,
 } from './validate.fixtures';
+import { version } from './bundleFactories';
 import { CONTENT_STATUSES } from '../../utils/contentStatus';
 
 describe('validateBundle', () => {
@@ -185,13 +187,72 @@ describe('validateBundle — JSON field values (#497)', () => {
     const result = validateBundle(bundleJsonInvalid);
     expect(result.ok).toBe(false);
     expect(result.errors).toContainEqual({
-      path: 'entries[0].versions[0].data.key',
-      message: 'must be a JSON object or array',
+      path: 'Cryptogram "puzzle-one" (DRAFT)',
+      message: 'Key must be a JSON object or array',
     });
   });
 
   it('cannot check an entries-only bundle (field types unknown offline)', () => {
     expect(validateBundle(bundleEntriesOnlyJsonInvalid).ok).toBe(true);
+  });
+});
+
+describe('validateBundle — entry field values (#498)', () => {
+  it('reports every bad value in every version', () => {
+    const bundle = ratedArticle([
+      version('PUBLISHED', { data: { rating: 5, live: true } }),
+      version('DRAFT', { data: { title: 'Launch', rating: 'x', live: true } }),
+    ]);
+    expect(validateBundle(bundle)).toEqual({
+      ok: false,
+      errors: [
+        {
+          path: 'Article "spring-launch" (PUBLISHED)',
+          message: 'Title is required',
+        },
+        {
+          path: 'Article "spring-launch" (DRAFT)',
+          message: 'Rating must be a number',
+        },
+      ],
+    });
+  });
+
+  it('accepts an absent required field that has a default, but not null', () => {
+    const withLive = (data: Record<string, unknown>) =>
+      validateBundle(
+        ratedArticle([version('DRAFT', { data: { title: 'Launch', ...data } })])
+      ).errors;
+    expect(withLive({})).toEqual([]);
+    expect(withLive({ live: null })).toEqual([
+      {
+        path: 'Article "spring-launch" (DRAFT)',
+        message: 'Live is required',
+      },
+    ]);
+  });
+
+  it("can't check an entry whose content type isn't in the bundle", () => {
+    const bad = ratedArticle([version('DRAFT', { data: { rating: 'x' } })]);
+    expect(
+      validateBundle({
+        ...bad,
+        entries: [{ ...bad.entries![0]!, contentTypeIdentifier: 'Other' }],
+      }).ok
+    ).toBe(true);
+    expect(validateBundle({ ...bad, contentTypes: undefined }).ok).toBe(true);
+  });
+
+  it('checks values only once the structure is sound', () => {
+    const bad = ratedArticle([version('DRAFT', { data: { rating: 'x' } })]);
+    expect(
+      validateBundle({ ...bad, portable: 'yes' }).errors.map((e) => e.path)
+    ).toEqual(['portable']);
+  });
+
+  it('skips values with entryValues: false', () => {
+    const bad = ratedArticle([version('DRAFT', { data: { rating: 'x' } })]);
+    expect(validateBundle(bad, { entryValues: false }).ok).toBe(true);
   });
 });
 
