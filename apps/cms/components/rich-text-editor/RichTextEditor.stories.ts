@@ -462,3 +462,117 @@ export const ColumnResizeHandleIsVisible: Story = {
     await expect(handle.getBoundingClientRect().height).toBeGreaterThan(0);
   },
 };
+
+const TABLE_BUTTONS = [
+  QA_RICH_TEXT_EDITOR.ADD_ROW_BEFORE_BTN,
+  QA_RICH_TEXT_EDITOR.ADD_ROW_AFTER_BTN,
+  QA_RICH_TEXT_EDITOR.ADD_COLUMN_BEFORE_BTN,
+  QA_RICH_TEXT_EDITOR.ADD_COLUMN_AFTER_BTN,
+  QA_RICH_TEXT_EDITOR.DELETE_ROW_BTN,
+  QA_RICH_TEXT_EDITOR.DELETE_COLUMN_BTN,
+  QA_RICH_TEXT_EDITOR.TOGGLE_HEADER_ROW_BTN,
+  QA_RICH_TEXT_EDITOR.DELETE_TABLE_BTN,
+];
+
+const paragraph = (text: string) => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text }],
+});
+
+/**
+ * Puts the cursor in an element's text. A simulated click doesn't move it:
+ * the editor follows the browser's selection, which only a real click sets.
+ */
+function placeCursorIn(element: HTMLElement) {
+  (element.closest('[contenteditable]') as HTMLElement).focus();
+  window.getSelection()?.collapse(element.firstChild, 1);
+}
+
+/**
+ * The table buttons show only while the cursor is in a table. The editor
+ * starts with the cursor at the top, so the paragraph comes first.
+ */
+export const TableToolbarAppearsInTables: Story = {
+  args: {
+    modelValue: {
+      type: 'doc',
+      content: [
+        paragraph('Before the table'),
+        {
+          type: 'table',
+          content: [
+            {
+              type: 'tableRow',
+              content: [
+                { type: 'tableCell', content: [paragraph('In the table')] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const content = await canvas.findByTestId(QA_RICH_TEXT_EDITOR.CONTENT);
+    await expect(
+      canvas.queryByTestId(QA_RICH_TEXT_EDITOR.TABLE_TOOLBAR)
+    ).toBeNull();
+
+    placeCursorIn(within(content).getByText('In the table'));
+    const toolbar = await canvas.findByTestId(
+      QA_RICH_TEXT_EDITOR.TABLE_TOOLBAR
+    );
+    await expect(toolbar).toHaveAccessibleName('Table');
+    for (const id of TABLE_BUTTONS) {
+      const button = within(toolbar).getByTestId(id);
+      await expect(button).toHaveAccessibleName();
+      await expect(button).not.toHaveAttribute('aria-pressed');
+    }
+
+    placeCursorIn(within(content).getByText('Before the table'));
+    await waitFor(() =>
+      expect(canvas.queryByTestId(QA_RICH_TEXT_EDITOR.TABLE_TOOLBAR)).toBeNull()
+    );
+  },
+};
+
+/** Each table button changes the table the cursor is in. */
+export const TableToolbarEditsTheTable: Story = {
+  args: { modelValue: null },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await insertTable(canvasElement);
+    const rows = () => table.querySelectorAll('tr').length;
+    const columns = () =>
+      (table.querySelector('tr') as HTMLElement).children.length;
+    const click = async (id: string) =>
+      userEvent.click(await canvas.findByTestId(id));
+
+    await expect(table.querySelectorAll('tr:first-child th')).toHaveLength(3);
+    await click(QA_RICH_TEXT_EDITOR.TOGGLE_HEADER_ROW_BTN);
+    await waitFor(() =>
+      expect(table.querySelectorAll('tr:first-child th')).toHaveLength(0)
+    );
+
+    await click(QA_RICH_TEXT_EDITOR.ADD_ROW_AFTER_BTN);
+    await waitFor(() => expect(rows()).toBe(4));
+    await click(QA_RICH_TEXT_EDITOR.ADD_ROW_BEFORE_BTN);
+    await waitFor(() => expect(rows()).toBe(5));
+    await click(QA_RICH_TEXT_EDITOR.ADD_COLUMN_AFTER_BTN);
+    await waitFor(() => expect(columns()).toBe(4));
+    await click(QA_RICH_TEXT_EDITOR.ADD_COLUMN_BEFORE_BTN);
+    await waitFor(() => expect(columns()).toBe(5));
+    await click(QA_RICH_TEXT_EDITOR.DELETE_ROW_BTN);
+    await waitFor(() => expect(rows()).toBe(4));
+    await click(QA_RICH_TEXT_EDITOR.DELETE_COLUMN_BTN);
+    await waitFor(() => expect(columns()).toBe(4));
+
+    await click(QA_RICH_TEXT_EDITOR.DELETE_TABLE_BTN);
+    const content = canvas.getByTestId(QA_RICH_TEXT_EDITOR.CONTENT);
+    await waitFor(() => expect(content.querySelector('table')).toBeNull());
+    await waitFor(() =>
+      expect(canvas.queryByTestId(QA_RICH_TEXT_EDITOR.TABLE_TOOLBAR)).toBeNull()
+    );
+  },
+};

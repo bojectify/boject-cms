@@ -378,6 +378,65 @@ const formatButtons = computed(() => {
   ];
 });
 
+/**
+ * Buttons that change the table the cursor is in, shown only while it is in
+ * one (#626). Labelled with text, because table icons are hard to tell apart.
+ */
+const tableButtons = computed(() => {
+  const e = editor.value;
+  if (!e?.isActive('table')) return [];
+  return [
+    {
+      label: 'Row above',
+      icon: 'i-lucide-rows-2-plus-top',
+      testId: QA_RICH_TEXT_EDITOR.ADD_ROW_BEFORE_BTN,
+      run: () => e.chain().focus().addRowBefore().run(),
+    },
+    {
+      label: 'Row below',
+      icon: 'i-lucide-rows-2-plus-bottom',
+      testId: QA_RICH_TEXT_EDITOR.ADD_ROW_AFTER_BTN,
+      run: () => e.chain().focus().addRowAfter().run(),
+    },
+    {
+      label: 'Column left',
+      icon: 'i-lucide-columns-2-plus-left',
+      testId: QA_RICH_TEXT_EDITOR.ADD_COLUMN_BEFORE_BTN,
+      run: () => e.chain().focus().addColumnBefore().run(),
+    },
+    {
+      label: 'Column right',
+      icon: 'i-lucide-columns-2-plus-right',
+      testId: QA_RICH_TEXT_EDITOR.ADD_COLUMN_AFTER_BTN,
+      run: () => e.chain().focus().addColumnAfter().run(),
+    },
+    {
+      label: 'Delete row',
+      icon: 'i-lucide-rows-2',
+      testId: QA_RICH_TEXT_EDITOR.DELETE_ROW_BTN,
+      run: () => e.chain().focus().deleteRow().run(),
+    },
+    {
+      label: 'Delete column',
+      icon: 'i-lucide-columns-2',
+      testId: QA_RICH_TEXT_EDITOR.DELETE_COLUMN_BTN,
+      run: () => e.chain().focus().deleteColumn().run(),
+    },
+    {
+      label: 'Header row',
+      icon: 'i-lucide-table-properties',
+      testId: QA_RICH_TEXT_EDITOR.TOGGLE_HEADER_ROW_BTN,
+      run: () => e.chain().focus().toggleHeaderRow().run(),
+    },
+    {
+      label: 'Delete table',
+      icon: 'i-lucide-trash-2',
+      testId: QA_RICH_TEXT_EDITOR.DELETE_TABLE_BTN,
+      run: () => e.chain().focus().deleteTable().run(),
+    },
+  ];
+});
+
 onBeforeUnmount(() => {
   editor.value?.destroy();
 });
@@ -446,6 +505,26 @@ onBeforeUnmount(() => {
         :data-testid="QA_RICH_TEXT_EDITOR.CMS_LINK_BTN"
         aria-label="Insert entry link"
         @click="openInsertCmsLink"
+      />
+    </div>
+
+    <div
+      v-if="tableButtons.length"
+      role="group"
+      aria-label="Table"
+      class="flex flex-wrap gap-1 px-2 py-1.5 border-b border-default bg-muted"
+      :data-testid="QA_RICH_TEXT_EDITOR.TABLE_TOOLBAR"
+    >
+      <UButton
+        v-for="button in tableButtons"
+        :key="button.label"
+        size="xs"
+        variant="ghost"
+        color="neutral"
+        :icon="button.icon"
+        :label="button.label"
+        :data-testid="button.testId"
+        @click="button.run"
       />
     </div>
 
