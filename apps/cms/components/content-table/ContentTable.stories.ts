@@ -16,6 +16,11 @@ export default meta;
 type Story = StoryObj<typeof ContentTable>;
 type PlayContext = Parameters<NonNullable<Story['play']>>[0];
 
+// The Storybook navigateTo shim (.storybook/shims/nuxt-autoimports.ts) records
+// its targets here.
+const navigationCapture = window as Window &
+  typeof globalThis & { __storybook_navigations__: string[] };
+
 // Wire a real useRowSelection over four rows so the controlled checkbox state
 // (the `:model-value` bound from `isSelected`) reflects the composable — the
 // story asserts checked-ness, proving the click → toggle → controlled-value
@@ -75,13 +80,12 @@ export const Selectable: Story = {
 };
 
 // Clickable rows (option A): when `rowLink` is set, the whole row navigates.
-// Binding UTable's `@select` tags each <tr> role="button" + data-selectable, so
+// Binding UTable's `@select` makes each <tr> focusable + data-selectable, so
 // the themed hover:bg-elevated/50 (light + dark) comes for free and we only add
 // cursor-pointer. The entry title stays a real <a> (cmd-click / new-tab /
 // keyboard), and UTable's guard auto-excludes the checkbox (<button>) and the
-// link (<a>) from the row click. navigateTo is a no-op shim in Storybook, so
-// this verifies the wiring — a clickable row plus a preserved title link — not
-// the navigation itself.
+// link (<a>) from the row click. The navigateTo shim records its targets, so
+// this verifies that click and Enter open the entry, plus a preserved title link.
 export const ClickableRows: Story = {
   args: {
     title: 'Authors',
@@ -93,11 +97,14 @@ export const ClickableRows: Story = {
     rowLink: (row: Record<string, unknown>) => `/entries/${row.id}`,
   },
   play: async ({ canvasElement }: PlayContext) => {
-    const rows = canvasElement.querySelectorAll('tbody tr');
+    navigationCapture.__storybook_navigations__ = [];
+    const rows =
+      canvasElement.querySelectorAll<HTMLTableRowElement>('tbody tr');
     expect(rows).toHaveLength(2);
     for (const row of rows) {
-      // @select wiring: UTable makes the row a keyboard-activatable button...
-      expect(row.getAttribute('role')).toBe('button');
+      // @select wiring: UTable makes the row focusable and themes its hover...
+      expect(row.tabIndex).toBe(0);
+      expect(row.getAttribute('data-selectable')).toBe('true');
       // ...and we add the pointer cursor on top of the free themed hover.
       expect(row.className).toContain('cursor-pointer');
     }
@@ -106,6 +113,16 @@ export const ClickableRows: Story = {
       .getByRole('link')
       .getAttribute('href');
     expect(href).toContain('/entries/a');
+
+    // Enter on a focused row, or a click anywhere on it, opens the entry.
+    rows[0]!.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(navigationCapture.__storybook_navigations__).toEqual(['/entries/a']);
+    await userEvent.click(rows[1]!);
+    expect(navigationCapture.__storybook_navigations__).toEqual([
+      '/entries/a',
+      '/entries/b',
+    ]);
   },
 };
 
