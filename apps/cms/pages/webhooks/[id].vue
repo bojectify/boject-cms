@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { QA_WEBHOOK_PAGE } from './webhookPage.config';
 
 interface Webhook {
   id: string;
@@ -281,7 +282,13 @@ const statusColor = (s: string) =>
         </UBadge>
       </div>
       <div v-if="!isInternal" class="flex gap-2">
-        <UButton variant="subtle" @click="sendTest">Send test payload</UButton>
+        <UButton
+          variant="subtle"
+          :data-testid="QA_WEBHOOK_PAGE.SEND_TEST"
+          @click="sendTest"
+        >
+          Send test payload
+        </UButton>
         <UButton variant="subtle" color="warning" @click="rotate">
           Rotate secret
         </UButton>
@@ -345,6 +352,7 @@ const statusColor = (s: string) =>
         <UInput
           :model-value="data.url ?? ''"
           class="w-full"
+          :data-testid="QA_WEBHOOK_PAGE.URL"
           @update:model-value="data.url = $event"
         />
       </UFormField>
@@ -418,7 +426,13 @@ const statusColor = (s: string) =>
       <UFormField class="mb-6">
         <USwitch v-model="data.enabled" label="Enabled" />
       </UFormField>
-      <UButton type="submit" :loading="saving">Save changes</UButton>
+      <UButton
+        type="submit"
+        :loading="saving"
+        :data-testid="QA_WEBHOOK_PAGE.SAVE"
+      >
+        Save changes
+      </UButton>
     </UForm>
 
     <div class="flex items-center justify-between mb-3">
@@ -452,16 +466,24 @@ const statusColor = (s: string) =>
         }}</time>
       </template>
       <template #status-cell="{ row }">
-        <UBadge :color="statusColor(row.original.status)">{{
-          row.original.status
-        }}</UBadge>
+        <UBadge
+          :color="statusColor(row.original.status)"
+          :data-testid="QA_WEBHOOK_PAGE.DELIVERY_STATUS"
+        >
+          {{ row.original.status }}
+        </UBadge>
         <UBadge v-if="row.original.isTest" color="info" class="ml-1">
           TEST
         </UBadge>
       </template>
       <template #actions-cell="{ row }">
         <div class="flex gap-1">
-          <UButton size="xs" variant="ghost" @click="row.toggleExpanded()">
+          <UButton
+            size="xs"
+            variant="ghost"
+            :data-testid="QA_WEBHOOK_PAGE.DELIVERY_TOGGLE"
+            @click="row.toggleExpanded()"
+          >
             {{ row.getIsExpanded() ? 'Hide' : 'Show' }}
           </UButton>
           <UButton
@@ -489,7 +511,10 @@ const statusColor = (s: string) =>
         </div>
       </template>
       <template #expanded="{ row }">
-        <div class="p-4 text-xs">
+        <div
+          class="p-4 text-xs"
+          :data-testid="QA_WEBHOOK_PAGE.DELIVERY_DETAILS"
+        >
           <div class="font-semibold mb-1">Response</div>
           <div class="mb-3">
             <div class="mb-1">

@@ -121,6 +121,7 @@ const tableUi = computed(() =>
             isSelected ? isSelected(row.original.id as string) : false
           "
           aria-label="Select row"
+          :data-testid="QA_CONTENT_TABLE.SELECT_ROW"
           @click="
             (e: MouseEvent) =>
               emit('rowSelect', e, row.original.id as string, row.index)
