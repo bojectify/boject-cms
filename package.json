@@ -27,7 +27,7 @@
     "test:cms": "pnpm --filter cms test",
     "test:integration": "pnpm -r --if-present test:integration",
     "test:unit": "pnpm -r --if-present test:unit",
-    "test:e2e": "pnpm -r --if-present test:e2e",
+    "test:cli": "pnpm -r --if-present test:cli",
     "test:storybook": "pnpm -r --if-present test:storybook",
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p scripts/tsconfig.json",
     "prisma:generate": "pnpm --filter cms prisma:generate",

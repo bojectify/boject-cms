@@ -39,7 +39,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
-    "test:e2e": "vitest run tests/e2e"
+    "test:cli": "vitest run tests/e2e"
   },
   "dependencies": {
     "@clack/prompts": "^0.8.0"
