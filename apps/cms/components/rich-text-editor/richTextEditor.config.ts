@@ -12,6 +12,7 @@ export const QA_RICH_TEXT_EDITOR = {
     NUMBERED_LIST_BTN: 'numbered-list-btn',
     QUOTE_BTN: 'quote-btn',
     CODE_BLOCK_BTN: 'code-block-btn',
+    TABLE_BTN: 'table-btn',
     EMBED_BTN: 'embed-btn',
     CMS_LINK_BTN: 'cms-link-btn',
   }),

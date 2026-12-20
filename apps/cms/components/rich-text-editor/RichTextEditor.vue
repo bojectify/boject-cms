@@ -47,7 +47,9 @@ const cmsLinksEnabled = computed(
 const extensions = computed(() => {
   const base = [
     StarterKit.configure({ codeBlock: false, link: false }),
-    Table.configure({ resizable: true }),
+    // Columns stay at least 5rem wide, so a table with many columns scrolls
+    // sideways instead of squashing its text (#626).
+    Table.configure({ resizable: true, cellMinWidth: 80 }),
     TableRow,
     TableCell,
     TableHeader,
@@ -408,6 +410,7 @@ onBeforeUnmount(() => {
         icon="i-lucide-table"
         aria-label="Insert table"
         color="neutral"
+        :data-testid="QA_RICH_TEXT_EDITOR.TABLE_BTN"
         @click="
           editor
             .chain()
@@ -520,6 +523,31 @@ onBeforeUnmount(() => {
 }
 .rich-text-editor__content :deep(pre code) {
   @apply bg-transparent p-0;
+}
+.rich-text-editor__content :deep(.tableWrapper) {
+  @apply my-3 overflow-x-auto;
+}
+.rich-text-editor__content :deep(table) {
+  @apply w-full table-fixed border-collapse;
+}
+.rich-text-editor__content :deep(th),
+.rich-text-editor__content :deep(td) {
+  @apply relative box-border border border-accented px-3 py-2 text-left align-top;
+}
+.rich-text-editor__content :deep(th) {
+  @apply bg-elevated font-semibold;
+}
+.rich-text-editor__content :deep(:is(th, td) p) {
+  @apply my-0;
+}
+.rich-text-editor__content :deep(.selectedCell) {
+  @apply bg-primary/15;
+}
+.rich-text-editor__content :deep(.column-resize-handle) {
+  @apply pointer-events-none absolute top-0 -right-0.5 -bottom-px z-10 w-1 bg-primary;
+}
+.rich-text-editor__content :deep(.ProseMirror.resize-cursor) {
+  cursor: col-resize;
 }
 .rich-text-editor__content :deep(.rich-text-editor__chip) {
   @apply inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md text-sm cursor-pointer transition-colors align-baseline border bg-elevated border-default;

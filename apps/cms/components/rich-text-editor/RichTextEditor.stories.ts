@@ -141,6 +141,98 @@ const sampleDoc = {
       type: 'codeBlock',
       content: [{ type: 'text', text: 'const x = 1;\nconsole.log(x);' }],
     },
+    {
+      type: 'table',
+      content: [
+        {
+          type: 'tableRow',
+          content: [
+            {
+              type: 'tableHeader',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Player' }],
+                },
+              ],
+            },
+            {
+              type: 'tableHeader',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Position' }],
+                },
+              ],
+            },
+            {
+              type: 'tableHeader',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Caps' }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'tableRow',
+          content: [
+            {
+              type: 'tableCell',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'Ada' }] },
+              ],
+            },
+            {
+              type: 'tableCell',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Fly-half' }],
+                },
+              ],
+            },
+            {
+              type: 'tableCell',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: '12' }] },
+              ],
+            },
+          ],
+        },
+        {
+          type: 'tableRow',
+          content: [
+            {
+              type: 'tableCell',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Grace' }],
+                },
+              ],
+            },
+            {
+              type: 'tableCell',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Hooker' }],
+                },
+              ],
+            },
+            {
+              type: 'tableCell',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: '30' }] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
   ],
 };
 
@@ -239,5 +331,134 @@ export const ToolbarButtonsShowActiveFormatting: Story = {
     await expect(
       canvas.getByTestId(QA_RICH_TEXT_EDITOR.EMBED_BTN)
     ).not.toHaveAttribute('aria-pressed');
+  },
+};
+
+/** Inserts a 3 x 3 table with the toolbar button and returns it. */
+async function insertTable(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await userEvent.click(
+    await canvas.findByTestId(QA_RICH_TEXT_EDITOR.TABLE_BTN)
+  );
+  const content = canvas.getByTestId(QA_RICH_TEXT_EDITOR.CONTENT);
+  await waitFor(() => expect(content.querySelector('table')).not.toBeNull());
+  return content.querySelector('table') as HTMLTableElement;
+}
+
+const isTransparent = (colour: string) =>
+  colour === 'transparent' || colour === 'rgba(0, 0, 0, 0)';
+
+/** Every cell can be told apart from its neighbours, and so can the header (#626). */
+export const TableCellsAreVisible: Story = {
+  args: { modelValue: null },
+  play: async ({ canvasElement }) => {
+    const table = await insertTable(canvasElement);
+    const cells = [...table.querySelectorAll<HTMLElement>('th, td')];
+    await expect(cells).toHaveLength(9);
+    for (const cell of cells) {
+      const style = getComputedStyle(cell);
+      for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+        await expect(style[`border${side}Style`]).not.toBe('none');
+        await expect(parseFloat(style[`border${side}Width`])).toBeGreaterThan(
+          0
+        );
+      }
+      await expect(parseFloat(style.paddingLeft)).toBeGreaterThan(0);
+    }
+    const header = getComputedStyle(table.querySelector('th') as HTMLElement);
+    const body = getComputedStyle(table.querySelector('td') as HTMLElement);
+    await expect(isTransparent(header.backgroundColor)).toBe(false);
+    await expect(header.backgroundColor).not.toBe(body.backgroundColor);
+  },
+};
+
+/** Selecting across cells shows which cells are selected. */
+export const SelectedCellsAreHighlighted: Story = {
+  args: { modelValue: null },
+  play: async ({ canvasElement }) => {
+    const table = await insertTable(canvasElement);
+    await userEvent.click(table.querySelector('td') as HTMLElement);
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await waitFor(() =>
+      expect(table.querySelectorAll('td.selectedCell')).toHaveLength(2)
+    );
+    const selected = table.querySelector('td.selectedCell') as HTMLElement;
+    const unselected = table.querySelector(
+      'tr:last-child td:last-child'
+    ) as HTMLElement;
+    await expect(getComputedStyle(selected).backgroundColor).not.toBe(
+      getComputedStyle(unselected).backgroundColor
+    );
+  },
+};
+
+const wideRow = (type: 'tableHeader' | 'tableCell', text: string) => ({
+  type: 'tableRow',
+  content: Array.from({ length: 12 }, (_, i) => ({
+    type,
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: `${text} ${i + 1}` }],
+      },
+    ],
+  })),
+});
+
+/** A table wider than the editor scrolls inside it. */
+export const WideTablesScroll: Story = {
+  args: {
+    modelValue: {
+      type: 'doc',
+      content: [
+        {
+          type: 'table',
+          content: [
+            wideRow('tableHeader', 'Column'),
+            wideRow('tableCell', 'Value'),
+          ],
+        },
+      ],
+    },
+  },
+  decorators: [
+    () => ({ template: '<div style="width: 480px"><story /></div>' }),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const content = await canvas.findByTestId(QA_RICH_TEXT_EDITOR.CONTENT);
+    await waitFor(() => expect(content.querySelector('table')).not.toBeNull());
+    const wrapper = (content.querySelector('table') as HTMLElement)
+      .parentElement as HTMLElement;
+    await expect(wrapper.scrollWidth).toBeGreaterThan(wrapper.clientWidth);
+    wrapper.scrollLeft = 100;
+    await expect(wrapper.scrollLeft).toBeGreaterThan(0);
+    const root = canvas.getByTestId(QA_RICH_TEXT_EDITOR.COMPONENT);
+    await expect(root.getBoundingClientRect().width).toBeLessThanOrEqual(480);
+  },
+};
+
+/** Pointing at a column's edge shows the handle for resizing it. */
+export const ColumnResizeHandleIsVisible: Story = {
+  args: { modelValue: null },
+  play: async ({ canvasElement }) => {
+    const table = await insertTable(canvasElement);
+    const cell = table.querySelector('td') as HTMLElement;
+    const rect = cell.getBoundingClientRect();
+    cell.dispatchEvent(
+      new MouseEvent('mousemove', {
+        bubbles: true,
+        clientX: rect.right - 2,
+        clientY: rect.top + rect.height / 2,
+      })
+    );
+    await waitFor(() =>
+      expect(table.querySelector('.column-resize-handle')).not.toBeNull()
+    );
+    const handle = table.querySelector('.column-resize-handle') as HTMLElement;
+    await expect(isTransparent(getComputedStyle(handle).backgroundColor)).toBe(
+      false
+    );
+    await expect(handle.getBoundingClientRect().height).toBeGreaterThan(0);
   },
 };
