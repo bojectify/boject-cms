@@ -42,7 +42,7 @@
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.167",
     "@nuxt/eslint": "^1.17.0",
-    "@nuxt/fonts": "^0.14.0",
+    "@nuxt/fonts": "^1.2.2",
     "@nuxt/test-utils": "^4.5.0",
     "@nuxt/ui": "4.13.3",
     "@storybook/addon-vitest": "~10.6.10",
