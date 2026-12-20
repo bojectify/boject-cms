@@ -47,7 +47,7 @@ case "$*" in
   "compose -p "*) env >> "${dir}/compose-env" ;;
 esac
 case "$*" in
-  *" ps -q registry") echo registry-id ;;
+  *" ps -q registry") [ -f "${dir}/registries-down" ] || echo registry-id ;;
   "ps -aq "*) echo old-container ;;
   "volume ls "*) echo old-volume ;;
   *" config "*) echo '{}' ;;
@@ -70,10 +70,15 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function run(args: string[], path = `${join(dir, 'bin')}:/usr/bin:/bin`) {
+function run(
+  args: string[],
+  path = `${join(dir, 'bin')}:/usr/bin:/bin`,
+  env: Record<string, string> = {}
+) {
   return spawnSync('/bin/bash', [SCRIPT, ...args], {
     encoding: 'utf8',
-    env: { PATH: path, HOME: dir, SECRET_PROBE: 'leak' },
+    cwd: dir,
+    env: { PATH: path, HOME: dir, SECRET_PROBE: 'leak', ...env },
   });
 }
 
@@ -181,6 +186,22 @@ describe('dev-registry.sh (#446, #418)', () => {
       return target;
     };
 
+    it('uses the folder given, whatever CDPATH says', () => {
+      mkdirSync(join(dir, 'elsewhere', 'try'), { recursive: true });
+      mkdirSync(join(dir, 'try'));
+      const { status } = run(['scaffold', 'try'], undefined, {
+        CDPATH: join(dir, 'elsewhere'),
+      });
+      expect(status).toBe(0);
+      expect(calls().at(-1)).toMatch(/-v \S*\/try:\/work\/try /);
+      expect(calls().at(-1)).not.toContain('elsewhere');
+    });
+
+    it('warns against starting the project unchecked', () => {
+      const { stdout } = run(['scaffold', join(dir, 'new')]);
+      expect(stdout).toContain("Don't run `docker compose up` there");
+    });
+
     it('runs again over a project it made', () => {
       const target = project('localhost:5555/boject/cms:0.0.0');
       expect(run(['scaffold', target]).status).toBe(0);
@@ -246,13 +267,43 @@ describe('dev-registry.sh (#446, #418)', () => {
       const composeCalls = calls().filter(
         (c) => c.startsWith('docker compose ') && !c.includes('compose.dev.yml')
       );
-      expect(composeCalls.length).toBeGreaterThan(2);
+      expect(composeCalls.length).toBeGreaterThan(1);
       for (const call of composeCalls) {
         expect(call).toMatch(/^docker compose -p boject-dev-loop .* -f /);
       }
       const env = readFileSync(join(dir, 'compose-env'), 'utf8');
       expect(env).toContain('PATH=');
       expect(env).not.toContain('SECRET_PROBE');
+    });
+
+    // `include` and `extends` can read any file, and fetch URLs, while Compose
+    // works out the project. The check only sees the result.
+    it('never reads the generated compose file outside a container', () => {
+      run(['verify', site]);
+      const host = calls().filter((c) => c.startsWith('docker compose '));
+      expect(host.some((c) => c.includes(site))).toBe(false);
+      const resolve = calls().filter((c) => c.includes(' config '));
+      expect(resolve).toHaveLength(1);
+      expect(resolve[0]).toMatch(/^docker run /);
+      expect(resolve[0]).toContain('--network none');
+      expect(resolve[0]).toContain('--cap-drop ALL');
+      expect(resolve[0].match(/ -v /g)).toHaveLength(1);
+      expect(resolve[0]).toContain(`-v ${site}:${site}:ro `);
+    });
+
+    it('uses the same Docker for every step', () => {
+      run(['verify', site], undefined, { DOCKER_HOST: 'unix:///x.sock' });
+      expect(readFileSync(join(dir, 'compose-env'), 'utf8')).toContain(
+        'DOCKER_HOST=unix:///x.sock'
+      );
+    });
+
+    it('says so when the registries are not running', () => {
+      writeFileSync(join(dir, 'registries-down'), '');
+      const { status, stderr } = run(['verify', site]);
+      expect(status).toBe(1);
+      expect(stderr).toContain('the registries are not running');
+      expect(started()).toBe(false);
     });
 
     it('starts nothing when the check fails', () => {
@@ -269,7 +320,8 @@ describe('dev-registry.sh (#446, #418)', () => {
       const { status, stderr } = run(['verify', site]);
       expect(status).toBe(1);
       expect(stderr).toContain('content-types/x');
-      expect(calls().some((c) => c.startsWith('docker compose '))).toBe(false);
+      expect(calls().some((c) => c.includes(' config '))).toBe(false);
+      expect(started()).toBe(false);
     });
 
     it('removes everything when a later step fails', () => {

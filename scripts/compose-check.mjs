@@ -5,6 +5,10 @@
 //   docker compose … config --no-env-resolution --format json \
 //     | node compose-check.mjs <projectDir> <projectName>
 //
+// Run that `config` in a container without network too. While resolving the
+// file it follows `include` and `extends`, which can read any file it can reach
+// and fetch URLs, and this check only sees the result.
+//
 // It allows only what a generated project uses, so a Compose feature it doesn't
 // know is refused. Plain ESM with no dependencies: it runs in a bare Node
 // container. Unit-tested in scripts/compose-check.test.ts.
@@ -78,6 +82,10 @@ export function composeProblems(config, { projectDir, projectName }) {
         problems.push(
           `${name}: mounts ${mount.source}, which is outside the project`
         );
+      } else if (mount.read_only !== true) {
+        // It could replace a folder inside with a link to anywhere, which
+        // another container would then mount.
+        problems.push(`${name}: mounts ${mount.source} with write access`);
       }
     }
     for (const file of service.env_file ?? []) {

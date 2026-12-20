@@ -16,6 +16,7 @@ set -euo pipefail
 # Docker. Don't call node, npm or npx here, or run anything they generate. The
 # generated compose file is checked before Docker starts it (compose-check.mjs).
 
+unset CDPATH # it makes `cd` print, and go to other folders
 SELF="${BASH_SOURCE[0]}"
 case "$SELF" in */*) SELF_DIR="${SELF%/*}" ;; *) SELF_DIR=. ;; esac
 ROOT="$(cd "$SELF_DIR/.." && pwd -P)"
@@ -23,6 +24,7 @@ REGISTRIES="$ROOT/docker-compose.dev.yml"
 PACKED="$ROOT/.dev-registry"
 IMAGE=localhost:5555/boject/cms
 NODE_IMAGE=node:24-slim
+COMPOSE_IMAGE=docker:29-cli
 PROJECT=boject-dev-loop
 
 say() { printf '[dev-registry] %s\n' "$*"; }
@@ -84,6 +86,20 @@ registry_id() {
   printf '%s\n' "$id"
 }
 
+# box <docker run arguments…>: a throwaway container with no special rights.
+box() {
+  docker run --rm --init \
+    --user "$(id -u):$(id -g)" \
+    --cap-drop ALL \
+    --security-opt no-new-privileges \
+    -e HOME=/tmp \
+    "$@"
+}
+
+assert_mountable() {
+  case "$1" in *:*) fail "the folder's path can't contain \":\": $1" ;; esac
+}
+
 # node_box <dir> <workdir> <command…>
 # Runs a command in a throwaway Node container that can see only <dir>, at
 # /work/<its name>. It shares the image registry's network, so localhost:5555
@@ -91,16 +107,12 @@ registry_id() {
 node_box() {
   local dir="$1" workdir="$2" id
   shift 2
-  case "$dir" in *:*) fail "the folder's path can't contain \":\": $dir" ;; esac
+  assert_mountable "$dir"
   id="$(registry_id)"
   local tty=()
   if [ -t 0 ] && [ -t 1 ]; then tty=(-it); fi
-  docker run --rm ${tty[@]+"${tty[@]}"} \
-    --user "$(id -u):$(id -g)" \
-    --cap-drop ALL \
-    --security-opt no-new-privileges \
+  box ${tty[@]+"${tty[@]}"} \
     --network "container:$id" \
-    -e HOME=/tmp \
     -e npm_config_registry=http://verdaccio:4873/ \
     -e npm_config_update_notifier=false \
     -v "$dir:/work/$(basename "$dir")" \
@@ -205,21 +217,25 @@ scaffold() {
   node_box "$dir" /work npx --yes "create-boject-cms@$v" "$(basename "$dir")" \
     --force --image "$IMAGE:$v" "${args[@]}"
   say "OK: the project is in $dir (/work/… above is the container's name for it)"
-  say "Try it out: bash scripts/dev-registry.sh verify $(quoted "$dir")"
+  say "Don't run \`docker compose up\` there: nothing has checked what it would start"
+  say "Check it with: bash scripts/dev-registry.sh verify $(quoted "$dir")"
 }
 
 # Holds the checked compose file and the cookies. Outside the project, so
 # nothing in a container can change them.
 PRIVATE=''
 
-# stack <dir> <compose file> <command…>
-# Compose for the scaffolded project. The empty environment stops a generated
-# file reading this shell's variables.
+# stack <command…>
+# Compose for the scaffolded project, using only the checked copy. Almost no
+# environment is passed on, and the project's own .env isn't read.
 stack() {
-  local dir="$1" file="$2"
-  shift 2
-  env -i PATH="$PATH" HOME="$HOME" docker compose -p "$PROJECT" \
-    --project-directory "$dir" -f "$file" "$@"
+  local vars=(PATH="$PATH" HOME="$HOME") name
+  for name in DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG; do
+    if [ -n "${!name:-}" ]; then vars+=("$name=${!name}"); fi
+  done
+  env -i "${vars[@]}" docker compose -p "$PROJECT" \
+    --project-directory "$PRIVATE" --env-file /dev/null \
+    -f "$PRIVATE/compose.json" "$@"
 }
 
 # Finds what to remove by Docker's own labels, so it works after a failed run
@@ -244,24 +260,30 @@ cleanup() {
 
 # start_checked <dir>
 # Checks the project's compose file, then starts the copy that was checked.
+#
+# Compose itself follows instructions in the file while resolving it, such as
+# reading other files and fetching URLs. So that runs in a container too, which
+# sees only the project, can't change it, and has no network.
 start_checked() {
-  local dir="$1" links checked="$PRIVATE/compose.json"
+  local dir="$1" links
   links="$(find "$dir" -type l)"
   [ -z "$links" ] ||
     fail "refusing to start: links can point outside the project: $links"
-  stack "$dir" "$dir/docker-compose.yml" \
-    config --no-env-resolution --format json >"$checked"
-  docker run --rm -i \
-    --user "$(id -u):$(id -g)" \
-    --cap-drop ALL \
-    --security-opt no-new-privileges \
-    --network none \
-    -v "$ROOT/scripts/compose-check.mjs:/compose-check.mjs:ro" \
-    "$NODE_IMAGE" node /compose-check.mjs "$dir" "$PROJECT" <"$checked" ||
+  sealed_box -v "$dir:$dir:ro" --entrypoint docker "$COMPOSE_IMAGE" \
+    compose -p "$PROJECT" --project-directory "$dir" \
+    -f "$dir/docker-compose.yml" config --no-env-resolution --format json \
+    >"$PRIVATE/compose.json" ||
+    fail "refusing to start: Compose could not read $dir/docker-compose.yml"
+  sealed_box -i -v "$ROOT/scripts/compose-check.mjs:/compose-check.mjs:ro" \
+    "$NODE_IMAGE" node /compose-check.mjs "$dir" "$PROJECT" \
+    <"$PRIVATE/compose.json" ||
     fail "refusing to start $dir/docker-compose.yml"
-  stack "$dir" "$checked" pull
-  stack "$dir" "$checked" up -d
+  stack pull
+  stack up -d
 }
+
+# sealed_box <docker run arguments…>: a throwaway container with no network.
+sealed_box() { box --network none "$@"; }
 
 # env_value <dir> <name> <allowed characters>
 # Reads a generated .env without running it.
@@ -281,7 +303,7 @@ check_site() {
   url="http://localhost:$port"
 
   if ! wait_for "$url/api/health" 120; then
-    stack "$dir" "$PRIVATE/compose.json" logs --tail 40 cms >&2 || true
+    stack logs --tail 40 cms >&2 || true
     fail "$url/api/health did not answer"
   fi
   printf '{"email":"%s","password":"%s"}' "$email" "$password" |
@@ -334,6 +356,8 @@ verify() {
   [ -n "$dir" ] || usage
   is_ours "$dir" || fail "$dir has no project made by this script"
   dir="$(cd "$dir" && pwd -P)"
+  assert_mountable "$dir"
+  registry_id >/dev/null
   v="$(version)"
   next="$(next_version "$v")"
   if [ -n "$with_upgrade" ] && ! uses_version "$dir" "$v"; then

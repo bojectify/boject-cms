@@ -388,7 +388,7 @@ bash scripts/dev-registry.sh verify /tmp/try --upgrade
 - `verify` checks that the site is healthy, the admin can sign in and the starter was applied. `--upgrade` then publishes the same image under the next version, runs `boject upgrade`, and checks again.
 - Without the dev container, `pnpm dev:publish`, `dev:scaffold`, `dev:verify`, `dev:registries:up` and `dev:registries:down` do the same. With it, they print the command to run instead.
 
-Code from npm packages never runs directly on your machine here. Publishing, scaffolding and `boject upgrade` each run in a throwaway container that sees one folder and can't control Docker. Because that code writes the project's compose file, `verify` checks the file before starting it (`scripts/compose-check.mjs`) and refuses anything a new project doesn't need, such as a mount outside the project folder. If you add something new to the generated compose file, allow it there too.
+Code from npm packages never runs directly on your machine here. Publishing, scaffolding and `boject upgrade` each run in a throwaway container that sees one folder and can't control Docker. Because that code writes the project's compose file, `verify` checks the file before starting it (`scripts/compose-check.mjs`) and refuses anything a new project doesn't need, such as a mount outside the project folder. Don't run `docker compose up` in the project yourself, because that skips the check. If you add something new to the generated compose file, allow it there too.
 
 Data persists across `up`/`down` cycles via named Docker volumes. To start completely clean:
 

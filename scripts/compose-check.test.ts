@@ -114,6 +114,14 @@ describe('composeProblems (#446)', () => {
     ]);
   });
 
+  // A running container could replace a folder inside with a link to anywhere.
+  it('refuses a folder the container can write to', () => {
+    const source = `${projectDir}/content-types`;
+    expect(check(withBind(source))).toEqual([
+      `cms: mounts ${source} with write access`,
+    ]);
+  });
+
   it('refuses mount types other than a named volume or a folder', () => {
     expect(
       check(
