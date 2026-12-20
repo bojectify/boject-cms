@@ -31,7 +31,7 @@ your notes below it; an empty section adds nothing. -->
 
 ## Next steps
 
-After the required \`ci\` check passes and this merges, run:
+After the pull request pipeline passes and this merges, run:
 
     bash scripts/release-tag.sh
 

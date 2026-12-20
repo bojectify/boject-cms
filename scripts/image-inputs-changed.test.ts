@@ -26,7 +26,7 @@ describe('image-inputs-changed.sh (#499)', () => {
     'package.json',
     'LICENSE',
     '.dockerignore',
-    '.github/workflows/ci.yml',
+    '.github/workflows/pull-request.yml',
     'scripts/image-inputs-changed.sh',
   ])('%s changes the image', (p) => {
     expect(changed([p])).toBe('true');
@@ -39,6 +39,7 @@ describe('image-inputs-changed.sh (#499)', () => {
     'packages/create-boject-cms/package.json',
     'apps/cms-legacy/index.ts',
     '.github/workflows/publish-cms-image.yml',
+    '.github/workflows/publish.yml',
     'scripts/release-notes.sh',
   ])('%s does not', (p) => {
     expect(changed([p])).toBe('false');

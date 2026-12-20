@@ -1,8 +1,14 @@
 name: Publish CMS image
 
+# Called by the publish pipeline (publish.yml, #646) on a `v*` tag. A manual
+# run here can still build a `dev` image.
 on:
-  push:
-    tags: ['v*']
+  workflow_call:
+    inputs:
+      push:
+        description: 'Push to GHCR (false = build + smoke-test only, no publish)'
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       push:

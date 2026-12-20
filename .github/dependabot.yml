@@ -71,7 +71,8 @@ updates:
       prefix: 'ci'
 
   # Docker base image — apps/cms/Dockerfile (node:24-alpine). Every proposed bump
-  # still passes the `ci` check and the image smoke test before it can merge.
+  # still passes the pull request pipeline, image smoke test included, before it
+  # can merge.
   - package-ecosystem: docker
     directory: '/apps/cms'
     schedule:

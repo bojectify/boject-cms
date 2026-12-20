@@ -1,9 +1,14 @@
 name: Publish @boject/cli
 
+# Called by the publish pipeline (publish.yml, #646), which npm's trusted
+# publishing checks instead of this file.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_call:
+    inputs:
+      dry-run:
+        description: Run `npm publish --dry-run` instead of publishing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,7 +50,14 @@ jobs:
       - run: pnpm --filter @boject/cli build
 
       - name: Stamp LICENSE
-        run: pnpm exec tsx scripts/stamp-license.ts packages/boject-cli/LICENSE --version "${GITHUB_REF_NAME#v}"
+        run: |
+          # A dry run isn't started from a tag, so use the package's version.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V="$(node -p "require('./packages/boject-cli/package.json').version")"
+          fi
+          pnpm exec tsx scripts/stamp-license.ts packages/boject-cli/LICENSE --version "$V"
 
       - name: Skip if this version is already published
         id: published
@@ -60,18 +72,25 @@ jobs:
             echo "already=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # A dry run goes ahead even when the version is on npm already.
       - name: Publish
-        if: steps.published.outputs.already == 'false'
+        if: inputs.dry-run || steps.published.outputs.already == 'false'
         working-directory: packages/boject-cli
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          FLAGS=()
+          if [ "$DRY_RUN" = true ]; then
+            FLAGS+=(--dry-run)
+          fi
           if [[ "$VERSION" == *-* ]]; then
             # Prerelease → publish under the `rc` dist-tag only. `latest` is NOT
             # moved here: OIDC trusted publishing covers `npm publish` but not
             # `npm dist-tag`, so a maintainer moves `latest` by hand (2FA) if a
             # prerelease should front the no-version quickstart. Stable releases
             # (below) default to `latest` via OIDC automatically.
-            npm publish --provenance --access public --tag rc
+            npm publish "${FLAGS[@]}" --provenance --access public --tag rc
           else
-            npm publish --provenance --access public
+            npm publish "${FLAGS[@]}" --provenance --access public
           fi

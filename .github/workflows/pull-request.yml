@@ -1,9 +1,13 @@
-name: CI
+# Pull request pipeline (#646). Branch protection requires its last job,
+# `Pull request pipeline`, which passes only when every job it needs passed or
+# was skipped. Add a new job to that job's `needs` to make it required too.
+name: Pull request pipeline
 
 on:
   pull_request:
   # Pushes to main run only the image smoke job, so a new PR's first image
-  # build can reuse main's GHA layer cache (#499).
+  # build can reuse main's GHA layer cache (#499). This belongs in a pipeline
+  # for after merging, if one is added.
   push:
     branches: [main]
 
@@ -11,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: pull-request-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -223,3 +227,27 @@ jobs:
             apps/cms/playwright-report
             apps/cms/test-results
           retention-days: 7
+
+  # The one check branch protection requires (#646). `always()` makes it run
+  # when a job it needs failed, so it can fail too: a required check that's
+  # skipped counts as passing. A needed job that was skipped, such as
+  # `image-smoke` when no image input changed, is fine.
+  pipeline:
+    name: Pull request pipeline
+    if: ${{ always() }}
+    # Not `changes`: when it fails, `image-smoke` runs anyway, which is enough.
+    needs: [ci, image-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the jobs it needs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[]
+            | select(.value.result != "success" and .value.result != "skipped")
+            | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          if [ -n "$failed" ]; then
+            echo "::error::Not passed: $(tr '\n' ' ' <<<"$failed")"
+            exit 1
+          fi
