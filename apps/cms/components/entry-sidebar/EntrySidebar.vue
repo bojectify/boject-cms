@@ -17,6 +17,7 @@ const isPublishedDirty = computed(
   () => props.status === CONTENT_STATUSES.PUBLISHED && props.isDirty
 );
 const isChanged = computed(() => props.status === CONTENT_STATUSES.CHANGED);
+const isArchived = computed(() => props.status === CONTENT_STATUSES.ARCHIVED);
 
 const primaryLabel = computed(() => {
   if (isChanged.value || isPublishedDirty.value) return 'Publish Changes';
@@ -31,7 +32,9 @@ const secondaryLabel = computed(() => {
   return 'Save Draft';
 });
 
-const secondaryVisible = computed(() => !isPublishedClean.value);
+const secondaryVisible = computed(
+  () => !isPublishedClean.value && !isArchived.value
+);
 
 const statusBadgeColor = computed(() => {
   switch (props.status) {
@@ -98,6 +101,17 @@ async function copyEntryId() {
     <div class="flex flex-col gap-2">
       <div class="flex items-start gap-2">
         <UButton
+          v-if="isArchived"
+          block
+          class="flex-1"
+          icon="i-lucide-archive-restore"
+          :data-testid="QA_ENTRY_SIDEBAR.UNARCHIVE_BTN"
+          @click="onAction?.('unarchive')"
+        >
+          Unarchive
+        </UButton>
+        <UButton
+          v-else
           block
           class="flex-1"
           :loading="saving && !secondaryVisible"
@@ -125,6 +139,9 @@ async function copyEntryId() {
       >
         {{ secondaryLabel }}
       </UButton>
+      <p v-if="isArchived" class="text-xs text-muted">
+        Unarchive this entry to edit or publish it.
+      </p>
     </div>
 
     <USeparator />
