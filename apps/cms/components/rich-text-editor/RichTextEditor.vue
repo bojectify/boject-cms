@@ -47,7 +47,9 @@ const cmsLinksEnabled = computed(
 const extensions = computed(() => {
   const base = [
     StarterKit.configure({ codeBlock: false, link: false }),
-    Table.configure({ resizable: true }),
+    // Columns stay at least 5rem wide, so a table with many columns scrolls
+    // sideways instead of squashing its text (#626).
+    Table.configure({ resizable: true, cellMinWidth: 80 }),
     TableRow,
     TableCell,
     TableHeader,
@@ -376,6 +378,70 @@ const formatButtons = computed(() => {
   ];
 });
 
+/**
+ * Buttons that change the table the cursor is in, shown only while it is in
+ * one (#626). Labelled with text, because table icons are hard to tell apart.
+ */
+const tableButtons = computed(() => {
+  const e = editor.value;
+  if (!e?.isActive('table')) return [];
+  return [
+    {
+      label: 'Row above',
+      icon: 'i-lucide-rows-2-plus-top',
+      testId: QA_RICH_TEXT_EDITOR.ADD_ROW_BEFORE_BTN,
+      run: () => e.chain().focus().addRowBefore().run(),
+    },
+    {
+      label: 'Row below',
+      icon: 'i-lucide-rows-2-plus-bottom',
+      testId: QA_RICH_TEXT_EDITOR.ADD_ROW_AFTER_BTN,
+      run: () => e.chain().focus().addRowAfter().run(),
+    },
+    {
+      label: 'Column left',
+      icon: 'i-lucide-columns-2-plus-left',
+      testId: QA_RICH_TEXT_EDITOR.ADD_COLUMN_BEFORE_BTN,
+      run: () => e.chain().focus().addColumnBefore().run(),
+    },
+    {
+      label: 'Column right',
+      icon: 'i-lucide-columns-2-plus-right',
+      testId: QA_RICH_TEXT_EDITOR.ADD_COLUMN_AFTER_BTN,
+      run: () => e.chain().focus().addColumnAfter().run(),
+    },
+    {
+      label: 'Delete row',
+      icon: 'i-lucide-rows-2',
+      testId: QA_RICH_TEXT_EDITOR.DELETE_ROW_BTN,
+      // Refused for a table's only row, so delete the table instead.
+      run: () =>
+        e.chain().focus().deleteRow().run() ||
+        e.chain().focus().deleteTable().run(),
+    },
+    {
+      label: 'Delete column',
+      icon: 'i-lucide-columns-2',
+      testId: QA_RICH_TEXT_EDITOR.DELETE_COLUMN_BTN,
+      run: () =>
+        e.chain().focus().deleteColumn().run() ||
+        e.chain().focus().deleteTable().run(),
+    },
+    {
+      label: 'Header row',
+      icon: 'i-lucide-table-properties',
+      testId: QA_RICH_TEXT_EDITOR.TOGGLE_HEADER_ROW_BTN,
+      run: () => e.chain().focus().toggleHeaderRow().run(),
+    },
+    {
+      label: 'Delete table',
+      icon: 'i-lucide-trash-2',
+      testId: QA_RICH_TEXT_EDITOR.DELETE_TABLE_BTN,
+      run: () => e.chain().focus().deleteTable().run(),
+    },
+  ];
+});
+
 onBeforeUnmount(() => {
   editor.value?.destroy();
 });
@@ -408,6 +474,7 @@ onBeforeUnmount(() => {
         icon="i-lucide-table"
         aria-label="Insert table"
         color="neutral"
+        :data-testid="QA_RICH_TEXT_EDITOR.TABLE_BTN"
         @click="
           editor
             .chain()
@@ -443,6 +510,26 @@ onBeforeUnmount(() => {
         :data-testid="QA_RICH_TEXT_EDITOR.CMS_LINK_BTN"
         aria-label="Insert entry link"
         @click="openInsertCmsLink"
+      />
+    </div>
+
+    <div
+      v-if="tableButtons.length"
+      role="group"
+      aria-label="Table"
+      class="flex flex-wrap gap-1 px-2 py-1.5 border-b border-default bg-muted"
+      :data-testid="QA_RICH_TEXT_EDITOR.TABLE_TOOLBAR"
+    >
+      <UButton
+        v-for="button in tableButtons"
+        :key="button.label"
+        size="xs"
+        variant="ghost"
+        color="neutral"
+        :icon="button.icon"
+        :label="button.label"
+        :data-testid="button.testId"
+        @click="button.run"
       />
     </div>
 
@@ -520,6 +607,31 @@ onBeforeUnmount(() => {
 }
 .rich-text-editor__content :deep(pre code) {
   @apply bg-transparent p-0;
+}
+.rich-text-editor__content :deep(.tableWrapper) {
+  @apply my-3 overflow-x-auto;
+}
+.rich-text-editor__content :deep(table) {
+  @apply w-full table-fixed border-collapse;
+}
+.rich-text-editor__content :deep(th),
+.rich-text-editor__content :deep(td) {
+  @apply relative box-border border border-accented px-3 py-2 text-left align-top;
+}
+.rich-text-editor__content :deep(th) {
+  @apply bg-elevated font-semibold;
+}
+.rich-text-editor__content :deep(:is(th, td) p) {
+  @apply my-0;
+}
+.rich-text-editor__content :deep(.selectedCell) {
+  @apply bg-primary/15;
+}
+.rich-text-editor__content :deep(.column-resize-handle) {
+  @apply pointer-events-none absolute top-0 -right-0.5 -bottom-px z-10 w-1 bg-primary;
+}
+.rich-text-editor__content :deep(.ProseMirror.resize-cursor) {
+  cursor: col-resize;
 }
 .rich-text-editor__content :deep(.rich-text-editor__chip) {
   @apply inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md text-sm cursor-pointer transition-colors align-baseline border bg-elevated border-default;
