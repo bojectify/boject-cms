@@ -32,6 +32,10 @@
 # Tests (we don't run tests in prod images)
 **/*.test.ts
 **/*.test.tsx
+apps/cms/e2e
+apps/cms/playwright.config.ts
+**/playwright-report
+**/test-results
 
 # Docs (root-level markdown, CLAUDE, etc. — not needed in image)
 *.md
