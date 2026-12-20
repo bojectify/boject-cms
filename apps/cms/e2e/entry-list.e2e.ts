@@ -1,5 +1,6 @@
 import { expect, test } from 'playwright/test';
 import { QA_BULK_ACTION_BAR } from '~/components/bulk-action-bar/bulkActionBar.config';
+import { QA_CONTENT_EDITOR } from '~/components/content-editor/contentEditor.config';
 import { QA_CONTENT_TABLE } from '~/components/content-table/contentTable.config';
 import { QA_ENTRY_ACTION_MENU } from '~/components/entry-action-menu/entryActionMenu.config';
 import { QA_ENTRY_SIDEBAR } from '~/components/entry-sidebar/entrySidebar.config';
@@ -56,4 +57,28 @@ test('unpublishes an entry from its action menu', async ({ page }) => {
 
   await openPage(page, page.url());
   await expect(status).toHaveText(/draft/i);
+});
+
+test('archives an entry, reopens it and unarchives it', async ({ page }) => {
+  const name = unique('Archive');
+  const id = await createEntry(page, 'Category', { name }, 'PUBLISHED');
+  const status = page.getByTestId(QA_ENTRY_SIDEBAR.STATUS_BADGE);
+  const title = page.getByTestId(QA_CONTENT_EDITOR.INPUT('name'));
+
+  await openPage(page, `/entries/${id}`);
+  await page.getByTestId(QA_ENTRY_ACTION_MENU.TRIGGER).click();
+  await page.getByTestId(QA_ENTRY_ACTION_MENU.ARCHIVE).click();
+  await page.getByTestId(QA_ENTRY_ACTION_MENU.ARCHIVE_CONFIRM).click();
+  await expect(status).toHaveText('Archived');
+  await expect(title).toHaveValue(name);
+
+  await openPage(page, `/entries/${id}`);
+  await expect(status).toHaveText('Archived');
+  await expect(title).toHaveValue(name);
+  await expect(page.getByTestId(QA_ENTRY_SIDEBAR.PUBLISH_BTN)).toHaveCount(0);
+
+  await page.getByTestId(QA_ENTRY_SIDEBAR.UNARCHIVE_BTN).click();
+  await expect(status).toHaveText('Draft');
+  await expect(title).toHaveValue(name);
+  await expect(page.getByTestId(QA_ENTRY_SIDEBAR.PUBLISH_BTN)).toBeVisible();
 });
