@@ -228,6 +228,19 @@ describe('Files Upload & Transform API', async () => {
       expect(response.headers.get('content-type')).toBe('image/webp');
     });
 
+    it('labels a repeat request with the type it was converted to (#614)', async () => {
+      // No `f`, so the PNG is converted to the default format. The second
+      // response comes from the saved copy.
+      const url = `/api/files/${uploadedStorageKey}/transform?w=1&q=71`;
+      const first = await fetch(url);
+      const repeat = await fetch(url);
+
+      expect(first.headers.get('content-type')).toBe('image/webp');
+      expect(repeat.headers.get('content-type')).toBe('image/webp');
+      const { format } = await sharp(await repeat.arrayBuffer()).metadata();
+      expect(format).toBe('webp');
+    });
+
     it('is publicly accessible without auth', async () => {
       const response = await fetch(
         `/api/files/${uploadedStorageKey}/transform`

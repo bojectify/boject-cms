@@ -19,6 +19,13 @@ export const ALLOWED_TRANSFORM_FORMATS = new Set([
   'avif',
 ]);
 
+const DEFAULT_TRANSFORM_FORMAT = 'webp';
+
+/** MIME type `transformImage` produces for a requested format, if any. */
+export function transformContentType(format = DEFAULT_TRANSFORM_FORMAT) {
+  return `image/${format}`;
+}
+
 export const ALLOWED_FIT_VALUES = new Set([
   'cover',
   'contain',
@@ -113,7 +120,7 @@ export async function transformImage(
     });
   }
 
-  const format = params.f ?? 'webp';
+  const format = params.f ?? DEFAULT_TRANSFORM_FORMAT;
   const quality = params.q ?? 80;
 
   switch (format) {
@@ -132,7 +139,6 @@ export async function transformImage(
   }
 
   const data = await pipeline.toBuffer();
-  const contentType = `image/${format === 'jpeg' ? 'jpeg' : format}`;
 
-  return { data, contentType };
+  return { data, contentType: transformContentType(format) };
 }

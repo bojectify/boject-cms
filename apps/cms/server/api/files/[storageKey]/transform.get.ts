@@ -2,6 +2,7 @@ import { send, setHeader } from 'h3';
 import {
   ALLOWED_TRANSFORM_FORMATS,
   ALLOWED_FIT_VALUES,
+  transformContentType,
   transformImage,
 } from '../../../utils/imageProcessing';
 import { rateLimit } from '../../../utils/rateLimit';
@@ -101,8 +102,7 @@ export default defineEventHandler(async (event) => {
 
   const cached = await transformsStorage.getItemRaw<Buffer>(cacheKey);
   if (cached) {
-    const contentType = f ? `image/${f}` : originalMime;
-    setHeader(event, 'Content-Type', contentType);
+    setHeader(event, 'Content-Type', transformContentType(f));
     setHeader(event, 'Cache-Control', 'public, max-age=31536000, immutable');
     return send(event, Buffer.from(cached));
   }
