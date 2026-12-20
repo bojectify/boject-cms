@@ -486,13 +486,9 @@ function buildRichtextRefPool(
     field.options?.targetContentTypeIdentifiers,
     idToIdentifier
   );
-  // Link allow-list: portable form NOT yet emitted by the CMS (no
-  // `linkTargetContentTypeIdentifiers` field in BundleFieldOptions).
-  // Resolves via UUIDs only — link allow-lists in portable bundles are
-  // a separate CMS-side concern (see spec out-of-scope).
   const linkTargets = resolveFieldTargetIdentifiers(
-    field.options?.linkTargetContentTypeIds as Array<string | null> | undefined,
-    undefined,
+    field.options?.linkTargetContentTypeIds,
+    field.options?.linkTargetContentTypeIdentifiers,
     idToIdentifier
   );
   if (embedTargets.length === 0 && linkTargets.length === 0) return null;

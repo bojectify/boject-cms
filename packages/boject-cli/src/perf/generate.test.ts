@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import type { Bundle } from '../vendor/contentBundleTypes.js';
+import type { Bundle, BundleField } from '../vendor/contentBundleTypes.js';
 import { generatePerfData } from './generate.js';
 import { CycleRequiresNullError } from './topoSort.js';
 import { FIELD_TYPES } from '../vendor/fieldTypes.js';
@@ -300,6 +300,50 @@ describe('generatePerfData', () => {
         seed: 1,
       })
     ).toThrow(/Nope/);
+  });
+
+  it('links to the same types whether a bundle lists them by id or identifier', async () => {
+    const load = async (options: BundleField['options']) => {
+      const bundle = await loadFixture('with-richtext');
+      const { fields } = bundle.contentTypes!.find(
+        (ct) => ct.identifier === 'Article'
+      )!;
+      fields.find((f) => f.identifier === 'body')!.options = options;
+      // Pages are only generated when a relation leads to them.
+      fields.push({
+        id: null,
+        identifier: 'page',
+        name: 'Page',
+        type: 'RELATION',
+        required: true,
+        order: 2,
+        options: { targetContentTypeIdentifiers: ['Page'] },
+      });
+      return bundle;
+    };
+    const byId = await load({
+      targetContentTypeIds: ['ct-page'],
+      linkTargetContentTypeIds: ['ct-page'],
+    });
+    const byIdentifier = await load({
+      targetContentTypeIdentifiers: ['Page'],
+      linkTargetContentTypeIdentifiers: ['Page'],
+    });
+    const bodies = (bundle: typeof byId) =>
+      generatePerfData(bundle, {
+        contentTypeIdentifier: 'Article',
+        count: 30,
+        seed: 1,
+      })
+        .groups.find((g) => g.contentTypeIdentifier === 'Article')!
+        .entries.map((e) => JSON.stringify(e.versions[0]!.data.body));
+    const nodes = (all: string[], type: string) =>
+      all.join().split(`"type":"${type}"`).length - 1;
+
+    expect(nodes(bodies(byId), 'cmsLink')).toBeGreaterThan(0);
+    expect(nodes(bodies(byIdentifier), 'cmsLink')).toBe(
+      nodes(bodies(byId), 'cmsLink')
+    );
   });
 
   it('generates dependent content types when given a portable bundle', async () => {

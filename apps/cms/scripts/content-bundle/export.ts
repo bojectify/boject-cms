@@ -7,6 +7,7 @@ import type {
   BundleMode,
 } from './types';
 import { BUNDLE_VERSION } from './types';
+import { exportTargets } from './fieldTargets';
 import { encodeDataRefs, type EntryKeyMap } from './portable';
 
 export interface ExportOptions {
@@ -35,7 +36,6 @@ export async function exportBundle(
   const typeIdToIdentifier = new Map(
     contentTypes.map((c) => [c.id, c.identifier])
   );
-  const identifierByTypeId = (id: string) => typeIdToIdentifier.get(id) ?? id;
 
   const allEntries = await prisma.contentEntry.findMany({
     include: { versions: true },
@@ -63,28 +63,6 @@ export async function exportBundle(
   if (wantsSchema) {
     bundle.contentTypes = contentTypes.map((ct) => {
       const fields: BundleField[] = ct.fields.map((f) => {
-        const opts = (f.options ?? null) as BundleField['options'];
-        let outOpts = opts;
-        if (portable && opts && Array.isArray(opts.targetContentTypeIds)) {
-          const idents = opts.targetContentTypeIds.map((id) =>
-            identifierByTypeId(id as string)
-          );
-          outOpts = {
-            ...opts,
-            targetContentTypeIds: opts.targetContentTypeIds.map(() => null),
-            targetContentTypeIdentifiers: idents,
-          };
-        } else if (
-          !portable &&
-          opts &&
-          Array.isArray(opts.targetContentTypeIds)
-        ) {
-          const idents = (opts.targetContentTypeIds as string[]).map(
-            (id) => typeIdToIdentifier.get(id) ?? id
-          );
-          outOpts = { ...opts, targetContentTypeIdentifiers: idents };
-        }
-
         return {
           id: portable ? null : f.id,
           identifier: f.identifier,
@@ -93,7 +71,12 @@ export async function exportBundle(
           required: f.required,
           unique: f.unique,
           order: f.order,
-          options: outOpts,
+          options: exportTargets(
+            f.type,
+            f.options as Record<string, unknown> | null,
+            typeIdToIdentifier,
+            portable
+          ),
         };
       });
 

@@ -335,14 +335,67 @@ describe('planSchema', () => {
   });
 
   describe('field-level: RICHTEXT and unrecognised options (rows 23, 24)', () => {
-    it('plans an options update for RICHTEXT allow-list change (row 23)', () => {
+    it.each([
+      'targetContentTypeIdentifiers',
+      'linkTargetContentTypeIdentifiers',
+    ])('plans an options update for a RICHTEXT %s change (row 23)', (key) => {
       const plan = planSchema(
-        fx.articleRichtextAllowlistBundle,
-        fx.snapshotArticleRichtextEmptyAllowlist
+        fx.articleRichtextBundle({ [key]: ['Image'] }),
+        fx.snapshotArticleRichtext({ [key]: [] })
       );
       expect(plan.fields.update).toHaveLength(1);
+      expect(plan.fields.update[0]!.changes).toEqual({
+        options: { [key]: ['Image'] },
+      });
       expect(plan.warnings).toEqual([]);
       expect(plan.blockers).toEqual([]);
+    });
+
+    it('plans nothing when both RICHTEXT allow-lists already match (#631)', () => {
+      const plan = planSchema(
+        // The shape a portable export writes.
+        fx.articleRichtextBundle({
+          targetContentTypeIds: [null],
+          targetContentTypeIdentifiers: ['Image'],
+          linkTargetContentTypeIdentifiers: ['Image'],
+        }),
+        fx.snapshotArticleRichtext({
+          targetContentTypeIdentifiers: ['Image'],
+          linkTargetContentTypeIdentifiers: ['Image'],
+        })
+      );
+      expect(plan.fields.update).toEqual([]);
+      expect(plan.blockers).toEqual([]);
+    });
+
+    it('matches link types listed by id on the site they came from (#631)', () => {
+      const plan = planSchema(
+        fx.articleRichtextBundle({ linkTargetContentTypeIds: ['ct-img'] }),
+        fx.snapshotArticleRichtext({
+          linkTargetContentTypeIdentifiers: ['Image'],
+        })
+      );
+      expect(plan.fields.update).toEqual([]);
+      expect(plan.blockers).toEqual([]);
+    });
+
+    it.each([
+      { linkTargetContentTypeIdentifiers: ['Missing'] },
+      { linkTargetContentTypeIds: ['Missing'] },
+      { targetContentTypeIdentifiers: ['Missing'] },
+    ])('blocks a RICHTEXT allow-list naming an unknown type: %o', (options) => {
+      const plan = planSchema(
+        fx.articleRichtextBundle(options),
+        fx.snapshotArticleRichtext(null)
+      );
+      expect(plan.blockers).toEqual([
+        {
+          code: 'RELATION_TARGET_NOT_FOUND',
+          message:
+            'Field "Article.body" targets unknown content type(s): Missing.',
+          path: 'fields.Article.body',
+        },
+      ]);
     });
 
     it('warns on unrecognised option keys (row 24)', () => {

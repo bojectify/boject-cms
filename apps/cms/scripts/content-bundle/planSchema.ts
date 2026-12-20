@@ -17,6 +17,7 @@ import type {
   TypeUpdate,
 } from './schemaPlan.types';
 import { effectiveBundleUnique } from './schemaPlan.types';
+import { TARGET_OPTION_KEYS } from './types';
 import { FIELD_TYPES } from '../../utils/fieldTypes';
 
 export function planSchema(
@@ -71,7 +72,7 @@ export function planSchema(
 
     const update = diffTypeMetadata(bt, db);
     if (update) plan.contentTypes.update.push(update);
-    diffFieldsForType(plan, bt, db, current.fieldUsage, options);
+    diffFieldsForType(plan, bt, db, current.fieldUsage, dbTypeById, options);
   }
 
   for (const dbType of current.contentTypes) {
@@ -103,8 +104,8 @@ export function planSchema(
     });
   }
 
-  // Final cross-reference pass: RELATION/MULTIRELATION targets must exist in
-  // either the bundle or the DB snapshot. Runs after all type-walk loops so a
+  // Final cross-reference pass: every content type a field targets must exist
+  // in either the bundle or the DB snapshot. Runs after all type-walk loops so a
   // target created in the same bundle resolves correctly.
   const allKnownTypeIdentifiers = new Set<string>([
     ...bundleTypes.map((c) => c.identifier),
@@ -112,15 +113,14 @@ export function planSchema(
   ]);
   for (const bt of bundleTypes) {
     for (const bf of bt.fields) {
-      if (
-        bf.type !== FIELD_TYPES.RELATION &&
-        bf.type !== FIELD_TYPES.MULTIRELATION
-      )
-        continue;
-      const targets =
-        (bf.options?.targetContentTypeIdentifiers as string[] | undefined) ??
-        [];
-      const missing = targets.filter((t) => !allKnownTypeIdentifiers.has(t));
+      const targets = new Set(
+        TARGET_OPTION_KEYS.flatMap((keys) =>
+          listTargets(bf.options, keys, dbTypeById)
+        )
+      );
+      const missing = [...targets].filter(
+        (t) => !allKnownTypeIdentifiers.has(t)
+      );
       if (missing.length > 0) {
         plan.blockers.push({
           code: 'RELATION_TARGET_NOT_FOUND',
@@ -134,13 +134,47 @@ export function planSchema(
   return plan;
 }
 
+type DbTypeById = Map<string, CurrentSchemaSnapshot['contentTypes'][number]>;
+
+/**
+ * The content types an option lists, by identifier. A bundle exported before
+ * #631 lists link types by id; those resolve only on the site they came from,
+ * and any other id is returned as it is, so it gets reported as unknown.
+ */
+function listTargets(
+  options: Record<string, unknown> | null | undefined,
+  keys: (typeof TARGET_OPTION_KEYS)[number],
+  dbTypeById: DbTypeById
+): string[] {
+  const identifiers = options?.[keys.identifiers];
+  if (Array.isArray(identifiers)) return identifiers;
+  const ids = options?.[keys.ids];
+  if (!Array.isArray(ids)) return [];
+  return ids
+    .filter((id) => typeof id === 'string')
+    .map((id) => dbTypeById.get(id)?.identifier ?? id);
+}
+
+function withoutTargets(
+  options: Record<string, unknown> | null | undefined
+): Record<string, unknown> {
+  const targetKeys: string[] = TARGET_OPTION_KEYS.flatMap((keys) => [
+    keys.ids,
+    keys.identifiers,
+  ]);
+  return Object.fromEntries(
+    Object.entries(options ?? {}).filter(([key]) => !targetKeys.includes(key))
+  );
+}
+
 function diffFieldUpdate(
   plan: SchemaPlan,
   typeIdentifier: string,
   bf: BundleField,
   dbField: CurrentSchemaSnapshot['contentTypes'][number]['fields'][number],
   entryCount: number,
-  fieldUsage: CurrentSchemaSnapshot['fieldUsage']
+  fieldUsage: CurrentSchemaSnapshot['fieldUsage'],
+  dbTypeById: DbTypeById
 ): void {
   if (bf.type !== dbField.type) {
     plan.blockers.push({
@@ -231,11 +265,9 @@ function diffFieldUpdate(
     bf.type === FIELD_TYPES.RELATION ||
     bf.type === FIELD_TYPES.MULTIRELATION
   ) {
-    const bundleTargets =
-      (bf.options?.targetContentTypeIdentifiers as string[] | undefined) ?? [];
-    const dbTargets =
-      (dbField.options?.targetContentTypeIdentifiers as string[] | undefined) ??
-      [];
+    const [keys] = TARGET_OPTION_KEYS;
+    const bundleTargets = listTargets(bf.options, keys, dbTypeById);
+    const dbTargets = listTargets(dbField.options, keys, dbTypeById);
     const removedTargets = dbTargets.filter((t) => !bundleTargets.includes(t));
     const addedTargets = bundleTargets.filter((t) => !dbTargets.includes(t));
 
@@ -264,32 +296,48 @@ function diffFieldUpdate(
     }
   }
 
-  // Generic options-diff fall-through (rows 23, 24)
-  // SELECT, RELATION, MULTIRELATION are handled by their dedicated blocks above.
+  // RICHTEXT allow-list changes (row 23). Documented-safe in the spec, so no
+  // usage check and no warning.
+  if (bf.type === FIELD_TYPES.RICHTEXT) {
+    const next = withoutTargets(bf.options);
+    let changed = !shallowOptionsEqual(next, withoutTargets(dbField.options));
+    for (const keys of TARGET_OPTION_KEYS) {
+      const bundleTargets = listTargets(bf.options, keys, dbTypeById);
+      const dbTargets = listTargets(dbField.options, keys, dbTypeById);
+      if (bundleTargets.length > 0 || dbTargets.length > 0) {
+        next[keys.identifiers] = bundleTargets;
+      }
+      changed ||=
+        bundleTargets.some((t) => !dbTargets.includes(t)) ||
+        dbTargets.some((t) => !bundleTargets.includes(t));
+    }
+    if (changed) changes.options = next;
+  }
+
+  // Generic options-diff fall-through (row 24)
+  // The types below are handled by their dedicated blocks above.
   const knownHandledTypes: Set<string> = new Set([
     FIELD_TYPES.SELECT,
     FIELD_TYPES.RELATION,
     FIELD_TYPES.MULTIRELATION,
+    FIELD_TYPES.RICHTEXT,
   ]);
   if (
     !knownHandledTypes.has(bf.type) &&
     !shallowOptionsEqual(bf.options, dbField.options)
   ) {
     changes.options = bf.options ?? {};
-    // RICHTEXT is documented-safe in the spec (row 23) — no warning.
-    if (bf.type !== FIELD_TYPES.RICHTEXT) {
-      const unknownKeys = Object.keys(bf.options ?? {}).filter(
-        (k) =>
-          !(k in (dbField.options ?? {})) ||
-          bf.options?.[k] !== dbField.options?.[k]
-      );
-      if (unknownKeys.length > 0) {
-        plan.warnings.push({
-          code: 'UNRECOGNISED_FIELD_OPTION',
-          message: `Field "${typeIdentifier}.${bf.identifier}" has option keys the planner does not recognise: ${unknownKeys.join(', ')}. Passing through to the applier; Prisma will validate at apply time.`,
-          path: `fields.${typeIdentifier}.${bf.identifier}`,
-        });
-      }
+    const unknownKeys = Object.keys(bf.options ?? {}).filter(
+      (k) =>
+        !(k in (dbField.options ?? {})) ||
+        bf.options?.[k] !== dbField.options?.[k]
+    );
+    if (unknownKeys.length > 0) {
+      plan.warnings.push({
+        code: 'UNRECOGNISED_FIELD_OPTION',
+        message: `Field "${typeIdentifier}.${bf.identifier}" has option keys the planner does not recognise: ${unknownKeys.join(', ')}. Passing through to the applier; Prisma will validate at apply time.`,
+        path: `fields.${typeIdentifier}.${bf.identifier}`,
+      });
     }
   }
 
@@ -337,6 +385,7 @@ function diffFieldsForType(
   bt: BundleContentType,
   db: CurrentSchemaSnapshot['contentTypes'][number],
   fieldUsage: CurrentSchemaSnapshot['fieldUsage'],
+  dbTypeById: DbTypeById,
   options: PlanOptions = {}
 ): void {
   const dbFieldByIdentifier = new Map(db.fields.map((f) => [f.identifier, f]));
@@ -388,7 +437,8 @@ function diffFieldsForType(
       bf,
       dbField,
       db.entryCount,
-      fieldUsage
+      fieldUsage,
+      dbTypeById
     );
   }
 

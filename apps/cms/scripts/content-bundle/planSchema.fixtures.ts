@@ -11,6 +11,7 @@
 // `fieldUsage` is a Map (with optionally-nested Maps for selectChoiceCounts /
 // relationTargetCounts) — fixtures construct it directly.
 import type { FieldType } from '#prisma';
+import type { BundleField } from './types';
 import type { Bundle, CurrentSchemaSnapshot } from './schemaPlan.types';
 import { FIELD_TYPES } from '../../utils/fieldTypes';
 import { ct, field, makeBundle, snapshot } from './bundleFactories';
@@ -607,28 +608,30 @@ export const snapshotArticleRelationEditorInUse: CurrentSchemaSnapshot =
 
 // --- field-level: RICHTEXT and unrecognised options (rows 23, 24) ---
 
-/** Bundle: Article.body RICHTEXT with a non-empty embed allow-list (row 23). */
-export const articleRichtextAllowlistBundle: Bundle = makeBundle({
-  contentTypes: [
-    ct('Article', {}, [
-      field('body', FIELD_TYPES.RICHTEXT, {
-        name: 'Body',
-        options: { targetContentTypeIds: ['ct-img'] },
-      }),
-    ]),
-  ],
-});
+/** Bundle: Image + Article, whose body RICHTEXT has the given options. */
+export const articleRichtextBundle = (options: BundleField['options']) =>
+  makeBundle({
+    contentTypes: [
+      ct('Image'),
+      ct('Article', {}, [
+        field('body', FIELD_TYPES.RICHTEXT, { name: 'Body', options }),
+      ]),
+    ],
+  });
 
-/** Snapshot: Article (ct-1) body RICHTEXT with an empty allow-list, 99 entries. */
-export const snapshotArticleRichtextEmptyAllowlist: CurrentSchemaSnapshot =
+/** Snapshot: the same two types (ct-img, ct-1), 99 articles. */
+export const snapshotArticleRichtext = (
+  options: Record<string, unknown> | null
+) =>
   snapshot({
     contentTypes: [
+      snapType('ct-img', 'Image'),
       snapType('ct-1', 'Article', {
         entryCount: 99,
         fields: [
           snapField('f-1', 'body', FIELD_TYPES.RICHTEXT, {
             name: 'Body',
-            options: { targetContentTypeIds: [] },
+            options,
           }),
         ],
       }),

@@ -36,8 +36,25 @@ export type BundleFieldOptions = {
   choices?: string[];
   targetContentTypeIds?: string[] | null[];
   targetContentTypeIdentifiers?: string[];
+  linkTargetContentTypeIds?: string[];
+  linkTargetContentTypeIdentifiers?: string[];
   [key: string]: unknown;
 };
+
+/**
+ * Field options that list content types, by id or by identifier. The link pair
+ * is the entry-link allow-list of a RICHTEXT field.
+ */
+export const TARGET_OPTION_KEYS = [
+  {
+    ids: 'targetContentTypeIds',
+    identifiers: 'targetContentTypeIdentifiers',
+  },
+  {
+    ids: 'linkTargetContentTypeIds',
+    identifiers: 'linkTargetContentTypeIdentifiers',
+  },
+] as const;
 
 export interface BundleField {
   id: string | null;

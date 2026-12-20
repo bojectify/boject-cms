@@ -45,7 +45,7 @@ export const FIELD_TYPES_DOC = `# Field types
 | BOOLEAN | True/false. | — |
 | DATETIME | ISO date/time. | — |
 | SELECT | One of a fixed set. | \`options.choices\`: non-empty string[] |
-| RICHTEXT | Formatted rich text. | — |
+| RICHTEXT | Formatted rich text. | \`options.targetContentTypeIdentifiers\`: types it may embed; \`options.linkTargetContentTypeIdentifiers\`: types it may link to. Both string[], optional |
 | RELATION | Link to one entry of another type. | \`options.targetContentTypeIdentifiers\`: string[] |
 | MULTIRELATION | Link to many entries of another type. | \`options.targetContentTypeIdentifiers\`: string[] |
 | IMAGE | Uploaded image (metadata auto-populated). | — |

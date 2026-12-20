@@ -17,6 +17,7 @@ import {
   validateBundle,
   validateJsonFieldValues,
 } from './validate';
+import { resolveTargets } from './fieldTargets';
 import { decodeDataRefs } from './portable';
 import { FIELD_TYPES } from '../../utils/fieldTypes';
 import { planEntryImport } from './planEntryImport';
@@ -165,16 +166,9 @@ export async function importBundle(
         map.set(entry.entryKey, entry.id);
       }
 
-      // Pending field-target resolutions — in portable mode, RELATION/
-      // MULTIRELATION targetContentTypeIdentifiers may point to content types
-      // declared later in the bundle. Pass 1 creates fields with an empty
-      // targetContentTypeIds array; pass 2 resolves and updates them below.
-      const pendingFieldTargets: Array<{
-        fieldId: string;
-        fieldIdentifier: string;
-        identifiers: string[];
-        otherOptions: Record<string, unknown>;
-      }> = [];
+      // In portable mode a field's allowed types may be declared later in the
+      // bundle. Pass 1 stores the ones it can resolve; pass 2 does the rest.
+      const pendingFieldTargets: Array<{ id: string; field: BundleField }> = [];
 
       if (wantsSchema && bundle.contentTypes) {
         for (const ct of bundle.contentTypes) {
@@ -194,21 +188,10 @@ export async function importBundle(
               description: ct.description ?? undefined,
               fields: {
                 create: ct.fields.map((f) => {
-                  let opts = f.options ?? null;
-                  if (
-                    bundle.portable &&
-                    opts &&
-                    Array.isArray(opts.targetContentTypeIdentifiers)
-                  ) {
-                    // Defer target resolution to pass 2 — other content types
-                    // in this bundle may not yet be created.
-                    const {
-                      targetContentTypeIdentifiers: _omitIdents,
-                      targetContentTypeIds: _omitIds,
-                      ...rest
-                    } = opts;
-                    opts = { ...rest, targetContentTypeIds: [] };
-                  }
+                  const opts =
+                    bundle.portable && f.options
+                      ? resolveTargets(f.options, identifierToTypeId).options
+                      : (f.options ?? null);
                   return {
                     id: bundle.portable ? undefined : (f.id ?? undefined),
                     identifier: f.identifier,
@@ -237,50 +220,36 @@ export async function importBundle(
           fieldTypesByTypeId.set(created.id, fieldTypes);
 
           if (bundle.portable) {
-            for (const bundleField of ct.fields) {
-              const opts = bundleField.options;
-              if (!opts || !Array.isArray(opts.targetContentTypeIdentifiers)) {
-                continue;
+            for (const field of ct.fields) {
+              const id = created.fields.find(
+                (cf) => cf.identifier === field.identifier
+              )?.id;
+              if (
+                id &&
+                field.options &&
+                resolveTargets(field.options, identifierToTypeId).unknown
+                  .length > 0
+              ) {
+                pendingFieldTargets.push({ id, field });
               }
-              const createdField = created.fields.find(
-                (cf) => cf.identifier === bundleField.identifier
-              );
-              if (!createdField) continue;
-              const {
-                targetContentTypeIdentifiers: _omitIdents,
-                targetContentTypeIds: _omitIds,
-                ...otherOptions
-              } = opts;
-              pendingFieldTargets.push({
-                fieldId: createdField.id,
-                fieldIdentifier: bundleField.identifier,
-                identifiers: opts.targetContentTypeIdentifiers,
-                otherOptions,
-              });
             }
           }
         }
 
-        // Pass 2: resolve deferred RELATION/MULTIRELATION field targets now
-        // that every content type declared in this bundle exists.
-        for (const pending of pendingFieldTargets) {
-          const resolved = pending.identifiers.map((ident) => {
-            const id = identifierToTypeId.get(ident);
-            if (!id) {
-              throw new EntryImportReferenceError(
-                `RELATION field "${pending.fieldIdentifier}" targets unknown content type "${ident}"`
-              );
-            }
-            return id;
-          });
+        // Pass 2: every content type in this bundle now exists.
+        for (const { id, field } of pendingFieldTargets) {
+          const { options, unknown } = resolveTargets(
+            field.options!,
+            identifierToTypeId
+          );
+          if (unknown.length > 0) {
+            throw new EntryImportReferenceError(
+              `${field.type} field "${field.identifier}" targets unknown content type "${unknown[0]}"`
+            );
+          }
           await tx.contentTypeField.update({
-            where: { id: pending.fieldId },
-            data: {
-              options: {
-                ...pending.otherOptions,
-                targetContentTypeIds: resolved,
-              } as Prisma.InputJsonValue,
-            },
+            where: { id },
+            data: { options: options as Prisma.InputJsonValue },
           });
         }
       }

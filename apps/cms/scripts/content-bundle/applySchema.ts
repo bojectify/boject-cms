@@ -23,6 +23,7 @@ import {
   type BundleValidationError,
 } from './applySchemaErrors';
 import { snapshotCurrentSchema } from './snapshotCurrentSchema';
+import { resolveTargets } from './fieldTargets';
 import { planSchema } from './planSchema';
 import { plansEqual } from './plansEqual';
 // invalidateSchema is loaded lazily — the docker entrypoint runs this
@@ -236,14 +237,15 @@ export async function applySchema(
         identifierToTypeId.set(ct.identifier, ct.id);
       }
 
-      // Fields whose RELATION/MULTIRELATION targets couldn't be resolved
-      // at write time (because the target type was being created in this
-      // same apply). Resolved in a Pass 2.5 once every type exists.
-      const pendingFieldTargets: Array<{
-        fieldId: string;
-        identifiers: string[];
-        otherOptions: Record<string, unknown>;
-      }> = [];
+      // Fields whose targets couldn't all be resolved at write time (because
+      // the target type was being created in this same apply). Resolved in a
+      // Pass 2.5 once every type exists.
+      const pendingFieldTargets: Array<{ id: string; field: BundleField }> = [];
+      const queueIfPending = (id: string, field: BundleField) => {
+        if (!field.options) return;
+        const { unknown } = resolveTargets(field.options, identifierToTypeId);
+        if (unknown.length > 0) pendingFieldTargets.push({ id, field });
+      };
 
       // Pass 1: content-type creates (with fields embedded).
       for (const bt of plan.contentTypes.create) {
@@ -263,17 +265,10 @@ export async function applySchema(
         identifierToTypeId.set(created.identifier, created.id);
         // Queue any field whose targets included an as-yet-unknown type.
         for (const bf of bt.fields) {
-          const pending = extractPendingTargets(bf, identifierToTypeId);
-          if (!pending) continue;
           const dbField = created.fields.find(
             (f) => f.identifier === bf.identifier
           );
-          if (!dbField) continue;
-          pendingFieldTargets.push({
-            fieldId: dbField.id,
-            identifiers: pending.identifiers,
-            otherOptions: pending.otherOptions,
-          });
+          if (dbField) queueIfPending(dbField.id, bf);
         }
         applied.contentTypesCreated += 1;
       }
@@ -305,14 +300,7 @@ export async function applySchema(
             ...toFieldCreatePayload(create.field, identifierToTypeId),
           },
         });
-        const pending = extractPendingTargets(create.field, identifierToTypeId);
-        if (pending) {
-          pendingFieldTargets.push({
-            fieldId: dbField.id,
-            identifiers: pending.identifiers,
-            otherOptions: pending.otherOptions,
-          });
-        }
+        queueIfPending(dbField.id, create.field);
         applied.fieldsCreated += 1;
       }
 
@@ -329,35 +317,30 @@ export async function applySchema(
         if (update.changes.unique !== undefined)
           data.unique = update.changes.unique;
         if (update.changes.options !== undefined) {
-          data.options = resolveOptionsForStorage(
-            update.changes.options as Record<string, unknown>,
+          data.options = resolveTargets(
+            update.changes.options,
             identifierToTypeId
-          ) as Prisma.InputJsonValue;
+          ).options as Prisma.InputJsonValue;
         }
         await tx.contentTypeField.update({ where: { id: update.id }, data });
         applied.fieldsUpdated += 1;
       }
 
-      // Pass 2.5: backfill RELATION/MULTIRELATION target IDs for fields
-      // whose target types didn't exist at field-create time.
-      for (const pending of pendingFieldTargets) {
-        const resolved = pending.identifiers.map((ident) => {
-          const id = identifierToTypeId.get(ident);
-          if (!id) {
-            throw new Error(
-              `RELATION field references unknown content type "${ident}" after apply`
-            );
-          }
-          return id;
-        });
+      // Pass 2.5: backfill the target IDs of fields whose target types didn't
+      // exist at field-create time. The planner already blocked unknown ones.
+      for (const { id, field } of pendingFieldTargets) {
+        const { options: resolved, unknown } = resolveTargets(
+          field.options!,
+          identifierToTypeId
+        );
+        if (unknown.length > 0) {
+          throw new Error(
+            `${field.type} field "${field.identifier}" targets unknown content type "${unknown[0]}" after apply`
+          );
+        }
         await tx.contentTypeField.update({
-          where: { id: pending.fieldId },
-          data: {
-            options: {
-              ...pending.otherOptions,
-              targetContentTypeIds: resolved,
-            } as Prisma.InputJsonValue,
-          },
+          where: { id },
+          data: { options: resolved as Prisma.InputJsonValue },
         });
       }
 
@@ -426,78 +409,10 @@ function toFieldCreatePayload(
     required: f.required,
     unique: effectiveBundleUnique(f),
     order: f.order,
-    options: (resolveOptionsForStorage(f.options ?? null, identifierToTypeId) ??
-      undefined) as Prisma.InputJsonValue | undefined,
-  };
-}
-
-/**
- * Convert bundle-form field options (identifiers in
- * `targetContentTypeIdentifiers`) into DB-form options (UUIDs in
- * `targetContentTypeIds`). The Nuxt runtime (GraphQL, validation)
- * reads `targetContentTypeIds`, so applySchema must store UUIDs the
- * same way importBundle does — otherwise the entrypoint applier
- * corrupts the runtime state.
- *
- * If any identifier doesn't resolve in the supplied map (e.g. its
- * target type is being created later in the same apply), the
- * unresolved entries get a placeholder ID of empty-string slot and
- * the caller should detect this via `extractPendingTargets`. We don't
- * silently drop unresolved targets here; we just keep what we can and
- * the caller does a Pass 2.5 update.
- */
-function resolveOptionsForStorage(
-  options: Record<string, unknown> | null,
-  identifierToTypeId: Map<string, string>
-): Record<string, unknown> | null {
-  if (!options) return null;
-  const idents = options.targetContentTypeIdentifiers;
-  if (!Array.isArray(idents)) return options;
-
-  const resolved: string[] = [];
-  for (const ident of idents) {
-    if (typeof ident !== 'string') continue;
-    const id = identifierToTypeId.get(ident);
-    if (id) resolved.push(id);
-  }
-  const {
-    targetContentTypeIdentifiers: _omitIdents,
-    targetContentTypeIds: _omitIds,
-    ...rest
-  } = options;
-  void _omitIdents;
-  void _omitIds;
-  return { ...rest, targetContentTypeIds: resolved };
-}
-
-/**
- * If any of `targetContentTypeIdentifiers` doesn't yet resolve in the
- * supplied map, return the full set so the caller can defer to Pass 2.5.
- * Returns null when every identifier resolves (or when there are no
- * relation targets at all).
- */
-function extractPendingTargets(
-  f: BundleField,
-  identifierToTypeId: Map<string, string>
-): { identifiers: string[]; otherOptions: Record<string, unknown> } | null {
-  const opts = f.options;
-  if (!opts) return null;
-  const idents = opts.targetContentTypeIdentifiers;
-  if (!Array.isArray(idents) || idents.length === 0) return null;
-  const allResolve = idents.every(
-    (i) => typeof i === 'string' && identifierToTypeId.has(i)
-  );
-  if (allResolve) return null;
-  const {
-    targetContentTypeIdentifiers: _omitIdents,
-    targetContentTypeIds: _omitIds,
-    ...otherOptions
-  } = opts;
-  void _omitIdents;
-  void _omitIds;
-  return {
-    identifiers: idents.filter((i): i is string => typeof i === 'string'),
-    otherOptions,
+    // The runtime (GraphQL, validation) reads ids, so never store identifiers.
+    options: (f.options
+      ? resolveTargets(f.options, identifierToTypeId).options
+      : undefined) as Prisma.InputJsonValue | undefined,
   };
 }
 
