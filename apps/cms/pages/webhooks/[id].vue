@@ -342,7 +342,11 @@ const statusColor = (s: string) =>
         <UInput v-model="data.name" class="w-full" />
       </UFormField>
       <UFormField label="URL" class="mb-4">
-        <UInput v-model="data.url" class="w-full" />
+        <UInput
+          :model-value="data.url ?? ''"
+          class="w-full"
+          @update:model-value="data.url = $event"
+        />
       </UFormField>
       <UFormField label="Content types" class="mb-4">
         <div
