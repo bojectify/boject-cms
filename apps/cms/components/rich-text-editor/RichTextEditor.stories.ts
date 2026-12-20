@@ -576,3 +576,50 @@ export const TableToolbarEditsTheTable: Story = {
     );
   },
 };
+
+const singleCellTable = (text: string) => ({
+  type: 'table',
+  content: [
+    {
+      type: 'tableRow',
+      content: [{ type: 'tableCell', content: [paragraph(text)] }],
+    },
+  ],
+});
+
+/** Deleting a table's only row or only column deletes the table. */
+export const DeletingTheLastRowOrColumnDeletesTheTable: Story = {
+  args: {
+    modelValue: {
+      type: 'doc',
+      content: [
+        paragraph('Before the tables'),
+        singleCellTable('Only row'),
+        singleCellTable('Only column'),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const content = await canvas.findByTestId(QA_RICH_TEXT_EDITOR.CONTENT);
+    await waitFor(() =>
+      expect(content.querySelectorAll('table')).toHaveLength(2)
+    );
+
+    placeCursorIn(within(content).getByText('Only row'));
+    await userEvent.click(
+      await canvas.findByTestId(QA_RICH_TEXT_EDITOR.DELETE_ROW_BTN)
+    );
+    await waitFor(() =>
+      expect(content.querySelectorAll('table')).toHaveLength(1)
+    );
+
+    placeCursorIn(within(content).getByText('Only column'));
+    await userEvent.click(
+      await canvas.findByTestId(QA_RICH_TEXT_EDITOR.DELETE_COLUMN_BTN)
+    );
+    await waitFor(() =>
+      expect(content.querySelectorAll('table')).toHaveLength(0)
+    );
+  },
+};

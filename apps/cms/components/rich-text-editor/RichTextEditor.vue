@@ -414,13 +414,18 @@ const tableButtons = computed(() => {
       label: 'Delete row',
       icon: 'i-lucide-rows-2',
       testId: QA_RICH_TEXT_EDITOR.DELETE_ROW_BTN,
-      run: () => e.chain().focus().deleteRow().run(),
+      // Refused for a table's only row, so delete the table instead.
+      run: () =>
+        e.chain().focus().deleteRow().run() ||
+        e.chain().focus().deleteTable().run(),
     },
     {
       label: 'Delete column',
       icon: 'i-lucide-columns-2',
       testId: QA_RICH_TEXT_EDITOR.DELETE_COLUMN_BTN,
-      run: () => e.chain().focus().deleteColumn().run(),
+      run: () =>
+        e.chain().focus().deleteColumn().run() ||
+        e.chain().focus().deleteTable().run(),
     },
     {
       label: 'Header row',
