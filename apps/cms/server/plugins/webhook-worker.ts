@@ -1,5 +1,5 @@
 import { prisma } from '../utils/prisma';
-import { startWorker, stopWorker } from '../utils/webhookWorker';
+import { startWorker, stopWorker, webhookFetch } from '../utils/webhookWorker';
 import { meili } from '../utils/meili';
 import { resolveEntriesIndex } from '../utils/searchIndex';
 import { syncToSearchIndex } from '../utils/syncToSearchIndex';
@@ -30,12 +30,7 @@ export default defineNitroPlugin((nitroApp) => {
 
   startWorker({
     prisma: prisma as never,
-    // The `dispatcher` field is preserved by the cast — Node's global `fetch`
-    // is undici under the hood and honours it, even though the standard DOM
-    // `RequestInit` type doesn't list it. Don't simplify this to a destructure
-    // that drops the field.
-    fetch: (url, init) =>
-      fetch(url, init as RequestInit & { dispatcher?: unknown }),
+    fetch: webhookFetch,
     allowPrivate,
     internalHandlers: {
       [SEARCH_SYNC_WEBHOOK_NAME]: (payload) =>
