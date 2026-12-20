@@ -67,7 +67,7 @@ jobs:
   # scaffolder smoke test (packages/create-boject-cms/scripts/smoke-test.sh)
   # is not run here yet.
   smoke:
-    name: Build and smoke test
+    name: Build, smoke test and browser tests
     needs: changes
     # A skipped required check counts as passing, so run whenever `changes`
     # didn't positively say "no image input changed".
