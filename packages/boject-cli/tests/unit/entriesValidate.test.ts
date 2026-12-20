@@ -80,6 +80,75 @@ describe('runEntriesValidate', () => {
     ).toBe(true);
   });
 
+  describe('when field values could not be checked', () => {
+    const entry = {
+      id: null,
+      contentTypeId: null,
+      contentTypeIdentifier: 'Page',
+      entryTitle: 'Hello',
+      entryKey: 'hello',
+      slug: null,
+      versions: [
+        { status: 'DRAFT', data: { title: 'Hello' }, publishedAt: null },
+      ],
+    };
+    const pageType = {
+      id: null,
+      identifier: 'Page',
+      name: 'Page',
+      description: null,
+      fields: [
+        {
+          id: null,
+          identifier: 'title',
+          name: 'Title',
+          type: 'ENTRY_TITLE',
+          required: true,
+          order: 0,
+          options: null,
+        },
+      ],
+    };
+
+    /** Output for a valid bundle made of `parts`. */
+    async function outputFor(parts: Record<string, unknown>) {
+      const path = join(workDir, 'entries.boject.json');
+      await writeFile(
+        path,
+        JSON.stringify({
+          version: 2,
+          exportedAt: '2026-05-01T00:00:00.000Z',
+          portable: true,
+          ...parts,
+        })
+      );
+      const r = await runEntriesValidate({ path, stdout, stderr });
+      expect(r.exitCode).toBe(0);
+      return { path, output: [...lines] };
+    }
+
+    it('says so, and how to check them', async () => {
+      const { path, output } = await outputFor({ entries: [entry] });
+      expect(output).toEqual([
+        '✓ Bundle valid',
+        '  1 entry',
+        '  Field values not checked: this bundle has no content types.',
+        `  Run \`boject entries import ${path} --dry-run\` to check them against your CMS.`,
+      ]);
+    });
+
+    it('says nothing when the bundle has content types, or no entries', async () => {
+      expect(
+        (await outputFor({ contentTypes: [pageType], entries: [entry] })).output
+      ).toEqual(['✓ Bundle valid', '  1 entry']);
+      lines.length = 0;
+      expect((await outputFor({ entries: [] })).output).toEqual([
+        '✓ Bundle valid',
+        '  0 entries',
+      ]);
+    });
+  });
+
   it('exits 1 for an unreadable / missing file', async () => {
     const path = join(workDir, 'does-not-exist.json');
     const r = await runEntriesValidate({ path, stdout, stderr });

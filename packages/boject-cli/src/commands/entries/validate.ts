@@ -48,5 +48,13 @@ export async function runEntriesValidate(
   const n = bundle.entries?.length ?? 0;
   params.stdout('✓ Bundle valid');
   params.stdout(`  ${n} entr${n === 1 ? 'y' : 'ies'}`);
+  if (n > 0 && !bundle.contentTypes?.length) {
+    params.stdout(
+      '  Field values not checked: this bundle has no content types.'
+    );
+    params.stdout(
+      `  Run \`boject entries import ${params.path} --dry-run\` to check them against your CMS.`
+    );
+  }
   return { exitCode: 0 };
 }
