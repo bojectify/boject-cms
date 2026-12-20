@@ -16,6 +16,14 @@ set -euo pipefail
 # the app container's network, so the app is `localhost` there too. In CI it
 # runs on the runner, against the published port.
 
+# `pnpm test:e2e` runs this inside the dev container, which has no Docker.
+if ! command -v docker >/dev/null; then
+  echo "[browser-test] FAIL: no tests were run, because Docker isn't available here." >&2
+  echo "[browser-test] Run this on your own machine, from the repo root:" >&2
+  echo "[browser-test]   bash apps/cms/docker/browser-test.sh" >&2
+  exit 1
+fi
+
 PREFIX="boject-cms-browser"
 NETWORK_NAME="$PREFIX-net"
 APP_NAME="$PREFIX-app"

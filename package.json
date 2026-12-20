@@ -28,6 +28,7 @@
     "test:integration": "pnpm -r --if-present test:integration",
     "test:unit": "pnpm -r --if-present test:unit",
     "test:cli": "pnpm -r --if-present test:cli",
+    "test:e2e": "bash apps/cms/docker/browser-test.sh",
     "test:storybook": "pnpm -r --if-present test:storybook",
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p scripts/tsconfig.json",
     "prisma:generate": "pnpm --filter cms prisma:generate",

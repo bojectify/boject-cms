@@ -50,7 +50,7 @@ pnpm test                     # Run all tests across the workspace (cms + packag
 pnpm test:integration         # Run CMS integration tests only (server/api + server/middleware)
 pnpm test:unit                # Run unit tests across all packages (`pnpm -r --if-present test:unit`)
 pnpm test:storybook           # Run Storybook interaction tests in browser mode
-bash apps/cms/docker/browser-test.sh   # Run the Playwright browser tests (apps/cms/e2e) against the built CMS image (HOST-only, needs Docker). BROWSER_TEST_IMAGE=boject/cms:dev reuses an image instead of building one
+bash apps/cms/docker/browser-test.sh   # Run the Playwright browser tests (apps/cms/e2e) against the built CMS image (HOST-only, needs Docker; `pnpm test:e2e` calls it, but through the shim that only prints this command). BROWSER_TEST_IMAGE=boject/cms:dev reuses an image instead of building one
 pnpm --filter @boject/cli test:integration   # Run CLI integration tests (real-pg, boject_perf_test DB)
 pnpm typecheck                # Run TypeScript type checker (nuxi typecheck)
 pnpm apikey:create <name>     # Create a new API key (prints raw key once)
