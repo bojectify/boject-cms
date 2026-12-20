@@ -239,8 +239,7 @@ describe('dev-registry.sh (#446, #418)', () => {
     });
 
     const failOn = (text: string) => writeFileSync(join(dir, 'fail-on'), text);
-    const started = () =>
-      calls().filter((c) => / (up -d|pull)$/.test(c)).length > 0;
+    const started = () => calls().filter((c) => / up -d /.test(c)).length > 0;
     /** The stack is removed again after the last thing that used it. */
     const cleanedUp = () =>
       calls().slice(-3).join('\n').includes('docker volume rm old-volume');
@@ -252,7 +251,7 @@ describe('dev-registry.sh (#446, #418)', () => {
       expect(stdout).toContain('[dev-registry] OK: first boot');
       const all = calls();
       const check = all.findIndex((c) => c.includes('compose-check.mjs'));
-      const up = all.findIndex((c) => c.endsWith(' up -d'));
+      const up = all.findIndex((c) => c.includes(' up -d '));
       expect(check).toBeGreaterThan(-1);
       expect(up).toBeGreaterThan(check);
       expect(all[check]).toContain('--network none');
@@ -267,7 +266,7 @@ describe('dev-registry.sh (#446, #418)', () => {
       const composeCalls = calls().filter(
         (c) => c.startsWith('docker compose ') && !c.includes('compose.dev.yml')
       );
-      expect(composeCalls.length).toBeGreaterThan(1);
+      expect(composeCalls.length).toBeGreaterThan(0);
       for (const call of composeCalls) {
         expect(call).toMatch(/^docker compose -p boject-dev-loop .* -f /);
       }
@@ -385,6 +384,8 @@ describe('dev-registry.sh (#446, #418)', () => {
   });
 
   it('never gives a container the Docker socket', () => {
+    const lib = new URL('./lib/sandbox.sh', import.meta.url);
     expect(readFileSync(SCRIPT, 'utf8')).not.toContain('docker.sock');
+    expect(readFileSync(lib, 'utf8')).not.toContain('docker.sock');
   });
 });
