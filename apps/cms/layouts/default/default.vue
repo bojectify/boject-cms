@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { NavigationMenuItem, DropdownMenuItem } from '@nuxt/ui';
-import { QA_DEFAULT_LAYOUT } from '~/utils/test-config/defaultLayout.config';
+import { QA_DEFAULT_LAYOUT } from './defaultLayout.config';
 
 const { user, clear } = useUserSession();
 

@@ -11,7 +11,7 @@ External clients → GraphQL Yoga → dynamic schema → Prisma → PostgreSQL
 CMS pages → Nuxt server routes → Prisma → PostgreSQL
 ```
 
-- **Nuxt 4** serves pages and API routes. Nitro is the server engine. A default layout (`apps/cms/layouts/default.vue`) provides a dashboard shell with sidebar navigation and a header navbar (user avatar/dropdown menu) using Nuxt UI's dashboard components.
+- **Nuxt 4** serves pages and API routes. Nitro is the server engine. A default layout (`apps/cms/layouts/default/default.vue`) provides a dashboard shell with sidebar navigation and a header navbar (user avatar/dropdown menu) using Nuxt UI's dashboard components.
 - **GraphQL Yoga** handles external client requests at `POST /api/graphql`. The schema is built dynamically at startup from `ContentType` rows via `apps/cms/server/graphql/buildSchema.ts`, then cached; `invalidateSchema()` is called after every ContentType mutation so the next request rebuilds.
 - **CMS pages** use dedicated Nuxt server API routes that query Prisma directly.
 - **Prisma v7** uses the `@prisma/adapter-pg` driver adapter (not the traditional Rust engine). A singleton client in `apps/cms/server/utils/prisma.ts` is auto-imported into all server routes.

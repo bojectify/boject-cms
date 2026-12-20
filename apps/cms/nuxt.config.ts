@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 const rootDir = dirname(fileURLToPath(import.meta.url));
 
 export default defineNuxtConfig({
-  ignore: ['**/storage/**'],
+  // Nuxt would otherwise register the test ID configs as layouts and routes.
+  ignore: ['**/storage/**', '{layouts,pages}/**/*.config.ts'],
   compatibilityDate: '2024-11-01',
 
   // #409: isolate the dev build dir per vitest worker so parallel

@@ -1,5 +1,5 @@
 import { expect, test } from 'playwright/test';
-import { QA_DEFAULT_LAYOUT } from '~/utils/test-config/defaultLayout.config';
+import { QA_DEFAULT_LAYOUT } from '~/layouts/default/defaultLayout.config';
 import { signIn } from './helpers';
 
 test('signs in, stays signed in after a reload, and logs out', async ({

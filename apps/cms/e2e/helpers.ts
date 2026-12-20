@@ -1,5 +1,5 @@
 import { expect, type Page } from 'playwright/test';
-import { QA_LOGIN_PAGE } from '~/utils/test-config/loginPage.config';
+import { QA_LOGIN_PAGE } from '~/pages/loginPage.config';
 
 function env(name: string): string {
   const value = process.env[name];

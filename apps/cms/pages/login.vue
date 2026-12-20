@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { QA_LOGIN_PAGE } from '~/utils/test-config/loginPage.config';
+import { QA_LOGIN_PAGE } from './loginPage.config';
 
 definePageMeta({ layout: 'auth' });
 
