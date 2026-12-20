@@ -2866,6 +2866,22 @@ describe('GraphQL API', async () => {
   });
 
   describe('response annotations', () => {
+    it('ignores a request ID sent by the client', async () => {
+      const res = await fetch('/api/graphql', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${TEST_API_KEY}`,
+          'Content-Type': 'application/json',
+          'x-request-id': 'client-chosen-id',
+        },
+        body: JSON.stringify({ query: '{ __typename }' }),
+      });
+      expect(res.status).toBe(200);
+      const requestId = res.headers.get('x-request-id');
+      expect(requestId).toBeTruthy();
+      expect(requestId).not.toBe('client-chosen-id');
+    });
+
     it('exposes X-Query-Cost header and extensions.queryCost on a successful query', async () => {
       const res = await fetch('/api/graphql', {
         method: 'POST',

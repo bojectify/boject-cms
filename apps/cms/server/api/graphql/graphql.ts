@@ -27,6 +27,10 @@ const yoga = createYoga<YogaServerContext>({
   schema: () => getSchema(),
   graphqlEndpoint: '/api/graphql',
   graphiql: process.env.NODE_ENV !== 'production',
+  // At its default `info` level, Yoga logs a line for every request.
+  logging: 'warn',
+  // Clients can reach this server directly, so don't log an ID they chose.
+  requestId: { trustHeader: false },
   plugins: [
     maxDepthPlugin({ n: 15 }),
     complexityYogaPlugin,
