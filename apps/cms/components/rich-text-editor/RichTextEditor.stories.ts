@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import RichTextEditor from './RichTextEditor.vue';
+import { QA_RICH_TEXT_EDITOR } from './richTextEditor.config';
 
 // Story fixtures use real UUIDs because parseFieldOptions validates via zod
 const CT_AUTHOR_UUID = '11111111-1111-4111-8111-111111111111';
@@ -194,5 +195,49 @@ export const ToolbarButtonsAreLabelled: Story = {
     for (const button of buttons) {
       await expect(button).toHaveAccessibleName();
     }
+  },
+};
+
+/**
+ * Formatting buttons say whether they're on, to screen readers and by more
+ * than their colour (#625). Buttons that insert something have no such state.
+ */
+export const ToolbarButtonsShowActiveFormatting: Story = {
+  args: { modelValue: null, targetContentTypeIds: [CT_AUTHOR_UUID] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const toggles = [
+      QA_RICH_TEXT_EDITOR.BOLD_BTN,
+      QA_RICH_TEXT_EDITOR.ITALIC_BTN,
+      QA_RICH_TEXT_EDITOR.HEADING_1_BTN,
+      QA_RICH_TEXT_EDITOR.HEADING_2_BTN,
+      QA_RICH_TEXT_EDITOR.HEADING_3_BTN,
+      QA_RICH_TEXT_EDITOR.BULLET_LIST_BTN,
+      QA_RICH_TEXT_EDITOR.NUMBERED_LIST_BTN,
+      QA_RICH_TEXT_EDITOR.QUOTE_BTN,
+      QA_RICH_TEXT_EDITOR.CODE_BLOCK_BTN,
+    ];
+    await canvas.findByTestId(QA_RICH_TEXT_EDITOR.BOLD_BTN);
+    for (const id of toggles) {
+      const button = canvas.getByTestId(id);
+      const background = () => getComputedStyle(button).backgroundColor;
+      await expect(button).toHaveAttribute('aria-pressed', 'false');
+      const off = background();
+
+      await userEvent.click(button);
+      await waitFor(() =>
+        expect(button).toHaveAttribute('aria-pressed', 'true')
+      );
+      await userEvent.unhover(button);
+      await waitFor(() => expect(background()).not.toBe(off));
+
+      await userEvent.click(button);
+      await waitFor(() =>
+        expect(button).toHaveAttribute('aria-pressed', 'false')
+      );
+    }
+    await expect(
+      canvas.getByTestId(QA_RICH_TEXT_EDITOR.EMBED_BTN)
+    ).not.toHaveAttribute('aria-pressed');
   },
 };
