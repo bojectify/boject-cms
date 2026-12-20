@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { QA_NEW_WEBHOOK_PAGE } from './newWebhookPage.config';
 
 interface ContentTypeOption {
   id: string;
@@ -81,7 +82,12 @@ const availableContentTypes = computed(() =>
 
     <UForm :state="form" @submit="onSubmit">
       <UFormField label="Name" name="name" class="mb-4">
-        <UInput v-model="form.name" required class="w-full" />
+        <UInput
+          v-model="form.name"
+          required
+          class="w-full"
+          :data-testid="QA_NEW_WEBHOOK_PAGE.NAME"
+        />
       </UFormField>
       <UFormField
         label="URL"
@@ -94,6 +100,7 @@ const availableContentTypes = computed(() =>
           placeholder="https://…"
           required
           class="w-full"
+          :data-testid="QA_NEW_WEBHOOK_PAGE.URL"
         />
       </UFormField>
 
@@ -179,7 +186,13 @@ const availableContentTypes = computed(() =>
         <UButton to="/webhooks" color="neutral" variant="subtle">
           Cancel
         </UButton>
-        <UButton type="submit" :loading="submitting">Create webhook</UButton>
+        <UButton
+          type="submit"
+          :loading="submitting"
+          :data-testid="QA_NEW_WEBHOOK_PAGE.SUBMIT"
+        >
+          Create webhook
+        </UButton>
       </div>
     </UForm>
   </div>

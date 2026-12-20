@@ -85,6 +85,7 @@ function formatBytes(bytes: number): string {
         :src="`/api/files/${modelValue.storageKey}/transform?w=400`"
         :alt="modelValue.originalName ?? ''"
         class="max-w-[200px] rounded border"
+        :data-testid="QA_IMAGE_FIELD.PREVIEW"
       />
       <div class="text-sm text-toned space-y-1">
         <div>{{ modelValue.width }} × {{ modelValue.height }}</div>
@@ -101,6 +102,7 @@ function formatBytes(bytes: number): string {
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
         :disabled="uploading"
+        :data-testid="QA_IMAGE_FIELD.INPUT"
         @change="onFileChange"
       />
       <p v-if="uploading" class="text-sm text-muted mt-1">Uploading…</p>

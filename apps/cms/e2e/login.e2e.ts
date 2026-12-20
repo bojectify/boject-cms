@@ -2,6 +2,9 @@ import { expect, test } from 'playwright/test';
 import { QA_DEFAULT_LAYOUT } from '~/layouts/default/defaultLayout.config';
 import { signIn } from './helpers';
 
+// Start signed out.
+test.use({ storageState: { cookies: [], origins: [] } });
+
 test('signs in, stays signed in after a reload, and logs out', async ({
   page,
 }) => {
