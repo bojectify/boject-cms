@@ -66,6 +66,8 @@ jobs:
       # timeouts under contention.
       TEST_MAX_WORKERS: '4'
     steps:
+      - name: TEMPORARY failure to test the pipeline job
+        run: exit 1
       - uses: actions/checkout@v7
 
       # No `packageManager` pin (pnpm follows each dev's global install), so
