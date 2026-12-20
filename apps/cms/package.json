@@ -44,7 +44,7 @@
     "@nuxt/eslint": "^1.15.1",
     "@nuxt/fonts": "^0.14.0",
     "@nuxt/test-utils": "^4.5.0",
-    "@nuxt/ui": "4.4.0",
+    "@nuxt/ui": "4.8.1",
     "@storybook/addon-vitest": "~10.6.10",
     "@storybook/vue3-vite": "~10.6.10",
     "@types/lodash": "^4.17.24",
