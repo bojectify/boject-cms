@@ -1,5 +1,5 @@
 import type { DeliveryStatus, Prisma, WebhookEvent } from '#prisma';
-import { Agent } from 'undici';
+import { Agent, fetch as undiciFetch } from 'undici';
 import { isIP } from 'node:net';
 import { resolvePublicHost, WebhookDnsError } from './resolvePublicHost';
 import { signPayload } from './signPayload';
@@ -42,12 +42,20 @@ export interface WorkerPrisma {
   };
 }
 
+interface WebhookRequestInit {
+  method: string;
+  headers: Record<string, string>;
+  body: string;
+  signal: AbortSignal;
+  dispatcher?: Agent;
+}
+
 export interface RunWorkerTickDeps {
   prisma: WorkerPrisma;
   fetch: (
     url: string,
-    init: RequestInit & { signal?: AbortSignal; dispatcher?: Agent }
-  ) => Promise<Response>;
+    init: WebhookRequestInit
+  ) => Promise<Pick<Response, 'status' | 'text'>>;
   now: () => Date;
   batchSize?: number;
   /**
@@ -67,6 +75,14 @@ export interface RunWorkerTickDeps {
 }
 
 const DEFAULT_BATCH = 10;
+
+/**
+ * `fetch` for outbound webhooks. It has to come from the same `undici` package
+ * as the `Agent` below: Node's global `fetch` uses the copy of undici built
+ * into Node, which rejects an `Agent` from a different major version (#608).
+ */
+export const webhookFetch: RunWorkerTickDeps['fetch'] = (url, init) =>
+  undiciFetch(url, init);
 
 export async function runWorkerTick(deps: RunWorkerTickDeps): Promise<void> {
   const batchSize = deps.batchSize ?? DEFAULT_BATCH;
@@ -372,7 +388,12 @@ async function resolveAndBuildDispatcher(
   const family = isIP(pinned) as 4 | 6;
   return new Agent({
     connect: {
-      lookup: (_h, _opts, cb) => cb(null, pinned, family),
+      // Node asks for every address (`all: true`) when it can try several, and
+      // then expects a list.
+      lookup: (_h, opts, cb) =>
+        opts.all
+          ? cb(null, [{ address: pinned, family }])
+          : cb(null, pinned, family),
     },
   });
 }

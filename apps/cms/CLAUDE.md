@@ -424,7 +424,7 @@ Served at `/api/graphql` via GraphQL Yoga + Pothos schema builder. The schema is
 - `apps/cms/scripts/content-bundle/fixtures/with-richtext.boject.json` — Bundle with a RICHTEXT field and ProseMirror JSON
 - `apps/cms/server/utils/webhooks.ts` — `enqueueWebhookDeliveries` (entry events) + `enqueueContentTypeSchemaChanged` (schema event) over a shared `insertDeliveries` core + `generateWebhookSecret`
 - `apps/cms/utils/webhookEvents.ts` — pure subscribable-event registry (object-const `WEBHOOK_EVENTS` + `WebhookEventName` + `WEBHOOK_EVENT_NAMES` + `isWebhookEventName` + `WEBHOOK_EVENT_OPTIONS`) mirroring the `WebhookEvent` enum; drives the webhook UI + the create/update endpoints' validation
-- `apps/cms/server/utils/webhookWorker.ts` — `runWorkerTick`, `startWorker`, `stopWorker`
+- `apps/cms/server/utils/webhookWorker.ts` — `runWorkerTick`, `startWorker`, `stopWorker`, `webhookFetch` (the `undici` package's own `fetch`; Node's global `fetch` rejects an `Agent` from a different undici major, see #608)
 - `apps/cms/server/utils/webhookBackoff.ts` — retry schedule (`MAX_ATTEMPTS = 6`, `backoffMs(n)`)
 - `apps/cms/server/utils/webhookUrl.ts` — SSRF-aware URL validator
 - `apps/cms/server/utils/webhookPayload.ts` — payload shape builder

@@ -1,6 +1,8 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { resolvePublicHost } from './resolvePublicHost';
-import { runWorkerTick } from './webhookWorker';
+import { runWorkerTick, webhookFetch } from './webhookWorker';
 import { SEARCH_SYNC_WEBHOOK_NAME } from './ensureSearchSyncWebhook';
 
 vi.mock('./resolvePublicHost', async (importOriginal) => {
@@ -288,6 +290,47 @@ describe('runWorkerTick — DNS resolution + IP pinning', () => {
     ];
     expect(args[1].dispatcher).toBeDefined();
     expect(deliveries[0]!.status).toBe('SUCCESS');
+  });
+
+  it('delivers to a real server through the pinned address', async () => {
+    const received: Array<{ host?: string; body: string }> = [];
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        received.push({ host: req.headers.host, body });
+        res.end('ok');
+      });
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve)
+    );
+    // server.address() is only a string for pipes, never for a TCP listener
+    // eslint-disable-next-line no-restricted-syntax
+    const { port } = server.address() as AddressInfo;
+    // `.invalid` never resolves, so only the pinned address can reach the server.
+    const host = `hook.invalid:${port}`;
+    webhooks[0]!.url = `http://${host}/`;
+    mockResolve.mockResolvedValue({ addresses: ['127.0.0.1'] });
+
+    try {
+      await runWorkerTick({
+        prisma: makeFakePrisma(deliveries, webhooks),
+        fetch: webhookFetch,
+        now: () => new Date(),
+        allowPrivate: false,
+      });
+    } finally {
+      server.close();
+    }
+
+    expect(deliveries[0]).toMatchObject({
+      status: 'SUCCESS',
+      lastError: null,
+      lastResponseCode: 200,
+      lastResponseBody: 'ok',
+    });
+    expect(received).toEqual([{ host, body: '{"hello":"world"}' }]);
   });
 
   it('marks delivery FAILED with no fetch when resolver detects rebinding (PRIVATE_IP)', async () => {
