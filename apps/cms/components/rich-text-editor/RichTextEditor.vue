@@ -305,6 +305,77 @@ function handleExternalLinkRemove() {
   externalLinkState.value.open = false;
 }
 
+/** Toolbar buttons that turn formatting on and off at the cursor. */
+const formatButtons = computed(() => {
+  const e = editor.value;
+  if (!e) return [];
+  return [
+    {
+      label: 'Bold',
+      icon: 'i-lucide-bold',
+      testId: QA_RICH_TEXT_EDITOR.BOLD_BTN,
+      active: e.isActive('bold'),
+      toggle: () => e.chain().focus().toggleBold().run(),
+    },
+    {
+      label: 'Italic',
+      icon: 'i-lucide-italic',
+      testId: QA_RICH_TEXT_EDITOR.ITALIC_BTN,
+      active: e.isActive('italic'),
+      toggle: () => e.chain().focus().toggleItalic().run(),
+    },
+    {
+      label: 'Heading 1',
+      icon: 'i-lucide-heading-1',
+      testId: QA_RICH_TEXT_EDITOR.HEADING_1_BTN,
+      active: e.isActive('heading', { level: 1 }),
+      toggle: () => e.chain().focus().toggleHeading({ level: 1 }).run(),
+    },
+    {
+      label: 'Heading 2',
+      icon: 'i-lucide-heading-2',
+      testId: QA_RICH_TEXT_EDITOR.HEADING_2_BTN,
+      active: e.isActive('heading', { level: 2 }),
+      toggle: () => e.chain().focus().toggleHeading({ level: 2 }).run(),
+    },
+    {
+      label: 'Heading 3',
+      icon: 'i-lucide-heading-3',
+      testId: QA_RICH_TEXT_EDITOR.HEADING_3_BTN,
+      active: e.isActive('heading', { level: 3 }),
+      toggle: () => e.chain().focus().toggleHeading({ level: 3 }).run(),
+    },
+    {
+      label: 'Bullet list',
+      icon: 'i-lucide-list',
+      testId: QA_RICH_TEXT_EDITOR.BULLET_LIST_BTN,
+      active: e.isActive('bulletList'),
+      toggle: () => e.chain().focus().toggleBulletList().run(),
+    },
+    {
+      label: 'Numbered list',
+      icon: 'i-lucide-list-ordered',
+      testId: QA_RICH_TEXT_EDITOR.NUMBERED_LIST_BTN,
+      active: e.isActive('orderedList'),
+      toggle: () => e.chain().focus().toggleOrderedList().run(),
+    },
+    {
+      label: 'Quote',
+      icon: 'i-lucide-quote',
+      testId: QA_RICH_TEXT_EDITOR.QUOTE_BTN,
+      active: e.isActive('blockquote'),
+      toggle: () => e.chain().focus().toggleBlockquote().run(),
+    },
+    {
+      label: 'Code block',
+      icon: 'i-lucide-code',
+      testId: QA_RICH_TEXT_EDITOR.CODE_BLOCK_BTN,
+      active: e.isActive('codeBlock'),
+      toggle: () => e.chain().focus().toggleCodeBlock().run(),
+    },
+  ];
+});
+
 onBeforeUnmount(() => {
   editor.value?.destroy();
 });
@@ -320,85 +391,16 @@ onBeforeUnmount(() => {
       class="flex flex-wrap gap-1 p-2 border-b border-default bg-muted"
     >
       <UButton
-        variant="ghost"
+        v-for="button in formatButtons"
+        :key="button.label"
         size="xs"
-        icon="i-lucide-bold"
-        aria-label="Bold"
-        :color="editor.isActive('bold') ? 'primary' : 'neutral'"
-        :data-testid="QA_RICH_TEXT_EDITOR.BOLD_BTN"
-        @click="editor.chain().focus().toggleBold().run()"
-      />
-      <UButton
-        variant="ghost"
-        size="xs"
-        icon="i-lucide-italic"
-        aria-label="Italic"
-        :color="editor.isActive('italic') ? 'primary' : 'neutral'"
-        @click="editor.chain().focus().toggleItalic().run()"
-      />
-      <UButton
-        variant="ghost"
-        size="xs"
-        icon="i-lucide-heading-1"
-        aria-label="Heading 1"
-        :color="
-          editor.isActive('heading', { level: 1 }) ? 'primary' : 'neutral'
-        "
-        @click="editor.chain().focus().toggleHeading({ level: 1 }).run()"
-      />
-      <UButton
-        variant="ghost"
-        size="xs"
-        icon="i-lucide-heading-2"
-        aria-label="Heading 2"
-        :color="
-          editor.isActive('heading', { level: 2 }) ? 'primary' : 'neutral'
-        "
-        :data-testid="QA_RICH_TEXT_EDITOR.HEADING_2_BTN"
-        @click="editor.chain().focus().toggleHeading({ level: 2 }).run()"
-      />
-      <UButton
-        variant="ghost"
-        size="xs"
-        icon="i-lucide-heading-3"
-        aria-label="Heading 3"
-        :color="
-          editor.isActive('heading', { level: 3 }) ? 'primary' : 'neutral'
-        "
-        @click="editor.chain().focus().toggleHeading({ level: 3 }).run()"
-      />
-      <UButton
-        variant="ghost"
-        size="xs"
-        icon="i-lucide-list"
-        aria-label="Bullet list"
-        :color="editor.isActive('bulletList') ? 'primary' : 'neutral'"
-        :data-testid="QA_RICH_TEXT_EDITOR.BULLET_LIST_BTN"
-        @click="editor.chain().focus().toggleBulletList().run()"
-      />
-      <UButton
-        variant="ghost"
-        size="xs"
-        icon="i-lucide-list-ordered"
-        aria-label="Numbered list"
-        :color="editor.isActive('orderedList') ? 'primary' : 'neutral'"
-        @click="editor.chain().focus().toggleOrderedList().run()"
-      />
-      <UButton
-        variant="ghost"
-        size="xs"
-        icon="i-lucide-quote"
-        aria-label="Quote"
-        :color="editor.isActive('blockquote') ? 'primary' : 'neutral'"
-        @click="editor.chain().focus().toggleBlockquote().run()"
-      />
-      <UButton
-        variant="ghost"
-        size="xs"
-        icon="i-lucide-code"
-        aria-label="Code block"
-        :color="editor.isActive('codeBlock') ? 'primary' : 'neutral'"
-        @click="editor.chain().focus().toggleCodeBlock().run()"
+        :icon="button.icon"
+        :aria-label="button.label"
+        :aria-pressed="button.active"
+        :variant="button.active ? 'soft' : 'ghost'"
+        :color="button.active ? 'primary' : 'neutral'"
+        :data-testid="button.testId"
+        @click="button.toggle"
       />
       <UButton
         variant="ghost"
