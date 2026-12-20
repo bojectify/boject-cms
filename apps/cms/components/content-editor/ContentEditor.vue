@@ -151,6 +151,7 @@ defineExpose({ validate: runValidation });
               :placeholder="field.placeholder"
               :readonly="field.readonly"
               class="w-full"
+              :data-testid="QA_CONTENT_EDITOR.INPUT(field.key)"
               @update:model-value="state[field.key] = $event"
             />
           </UFormField>
@@ -167,6 +168,7 @@ defineExpose({ validate: runValidation });
               :placeholder="field.placeholder"
               :rows="field.rows ?? 4"
               class="w-full"
+              :data-testid="QA_CONTENT_EDITOR.INPUT(field.key)"
               @update:model-value="state[field.key] = $event"
             />
           </UFormField>

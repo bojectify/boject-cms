@@ -324,6 +324,7 @@ onBeforeUnmount(() => {
         size="xs"
         icon="i-lucide-bold"
         :color="editor.isActive('bold') ? 'primary' : 'neutral'"
+        :data-testid="QA_RICH_TEXT_EDITOR.BOLD_BTN"
         @click="editor.chain().focus().toggleBold().run()"
       />
       <UButton
@@ -349,6 +350,7 @@ onBeforeUnmount(() => {
         :color="
           editor.isActive('heading', { level: 2 }) ? 'primary' : 'neutral'
         "
+        :data-testid="QA_RICH_TEXT_EDITOR.HEADING_2_BTN"
         @click="editor.chain().focus().toggleHeading({ level: 2 }).run()"
       />
       <UButton
@@ -365,6 +367,7 @@ onBeforeUnmount(() => {
         size="xs"
         icon="i-lucide-list"
         :color="editor.isActive('bulletList') ? 'primary' : 'neutral'"
+        :data-testid="QA_RICH_TEXT_EDITOR.BULLET_LIST_BTN"
         @click="editor.chain().focus().toggleBulletList().run()"
       />
       <UButton
@@ -433,6 +436,7 @@ onBeforeUnmount(() => {
     <EditorContent
       :editor="editor"
       class="rich-text-editor__content min-h-[200px]"
+      :data-testid="QA_RICH_TEXT_EDITOR.CONTENT"
     />
 
     <EntryPickerModal
