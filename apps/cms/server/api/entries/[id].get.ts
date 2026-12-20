@@ -1,5 +1,5 @@
+import { resolveDisplayVersion } from '../../utils/listEntries';
 import {
-  getVersionForContext,
   getPublishedVersion,
   flattenEntryWithVersion,
 } from '../../utils/resolveVersion';
@@ -27,8 +27,12 @@ export default defineEventHandler(async (event) => {
   // API-key tokens from /api/entries/:id), so version resolution is
   // unconditionally the draft-priority CMS path and the CMS-only response extras
   // are always present. The PUBLISHED-only path lives on for API-key consumers
-  // at /api/public/entries.
-  const version = getVersionForContext(entry.versions, true);
+  // at /api/public/entries. An archived entry has only its ARCHIVED version, and
+  // must still open so it can be unarchived (#630).
+  const version = resolveDisplayVersion(entry.versions, {
+    isCms: true,
+    archiveFilter: 'all',
+  });
   if (!version) {
     throw createError({
       statusCode: 404,

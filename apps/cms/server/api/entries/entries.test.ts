@@ -3328,6 +3328,57 @@ describe('Content Entry endpoints', async () => {
     });
   });
 
+  describe('GET /api/entries/[id] for an archived entry (#630)', () => {
+    it('returns the archived version, then the draft once unarchived', async () => {
+      const headers = {
+        'Content-Type': 'application/json',
+        Cookie: await getSessionCookie(),
+        'X-Forwarded-For': '203.0.113.42',
+      };
+      const ct = await ensureBlogContentType();
+      const title = `Open archived ${Date.now()}`;
+      const { id } = (await (
+        await fetch('/api/entries', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ contentTypeId: ct.id, data: { title } }),
+        })
+      ).json()) as { id: string };
+      await fetch(`/api/entries/${id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({
+          status: CONTENT_STATUSES.PUBLISHED,
+          data: { title },
+        }),
+      });
+      const archive = await fetch(`/api/entries/${id}/archive`, {
+        method: 'POST',
+        headers,
+      });
+      expect(archive.status).toBe(200);
+
+      const archived = await fetch(`/api/entries/${id}`, { headers });
+      expect(archived.status).toBe(200);
+      expect(await archived.json()).toMatchObject({
+        id,
+        status: CONTENT_STATUSES.ARCHIVED,
+        data: { title },
+        hasArchivedVersion: true,
+        hasPublishedVersion: false,
+        publishedVersionPublishedAt: null,
+      });
+
+      await fetch(`/api/entries/${id}/unarchive`, { method: 'POST', headers });
+      const restored = await fetch(`/api/entries/${id}`, { headers });
+      expect(await restored.json()).toMatchObject({
+        status: CONTENT_STATUSES.DRAFT,
+        data: { title },
+        hasArchivedVersion: false,
+      });
+    });
+  });
+
   describe('POST /api/entries/[id]/republish', () => {
     it('enqueues ENTRY_PUBLISHED without mutating the entry', async () => {
       const cookie = await getSessionCookie();
