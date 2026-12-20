@@ -61,7 +61,7 @@
     "msw-storybook-addon": "^2.0.7",
     "nuxt": "^4.7.1",
     "ofetch": "^1.5.1",
-    "playwright": "^1.59.1",
+    "playwright": "^1.66.0",
     "storybook": "~10.6.10",
     "tailwindcss": "^4.3.5",
     "vitest": "^4.1.12",
