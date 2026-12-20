@@ -16,12 +16,14 @@ interface FakeClient extends PgSamplerClient {
   connectCalls: number;
   queryCalls: number;
   endCalls: number;
+  endCompleted: boolean;
 }
 
 function makeFakeClient(opts: FakeClientOptions = {}): FakeClient {
   const state = { connectCalls: 0, queryCalls: 0, endCalls: 0 };
   const client: FakeClient = {
     ...state,
+    endCompleted: false,
     connect: async () => {
       state.connectCalls++;
       client.connectCalls = state.connectCalls;
@@ -41,6 +43,7 @@ function makeFakeClient(opts: FakeClientOptions = {}): FakeClient {
       if (opts.endDelayMs) {
         await new Promise((resolve) => setTimeout(resolve, opts.endDelayMs));
       }
+      client.endCompleted = true;
     },
   };
   return client;
@@ -110,7 +113,7 @@ describe('startPgSampler', () => {
     expect(rows).toBeGreaterThanOrEqual(2);
   });
 
-  it('stop() returns within 100ms even if mid-sleep', async () => {
+  it('stop() interrupts the sleep between ticks', async () => {
     const outDir = await mkOutDir();
     const client = makeFakeClient();
     const handle = await startPgSampler({
@@ -120,10 +123,10 @@ describe('startPgSampler', () => {
       clientFactory: () => client,
     });
     await wait(50);
-    const start = Date.now();
+    // The next tick is 60s away, so this only returns before the test times
+    // out if stop() cuts the sleep short.
     await handle.stop();
-    const elapsed = Date.now() - start;
-    expect(elapsed).toBeLessThan(100);
+    expect(client.queryCalls).toBe(1);
   });
 
   it('stop() awaits client.end()', async () => {
@@ -136,10 +139,9 @@ describe('startPgSampler', () => {
       clientFactory: () => client,
     });
     await wait(20);
-    const start = Date.now();
     await handle.stop();
-    const elapsed = Date.now() - start;
-    expect(elapsed).toBeGreaterThanOrEqual(50);
+    // Only true here if stop() waited for end() to finish.
+    expect(client.endCompleted).toBe(true);
     expect(client.endCalls).toBe(1);
   });
 
