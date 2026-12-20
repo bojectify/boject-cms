@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../../generated/prisma/client';
+import { PrismaClient, type Prisma } from '../../generated/prisma/client';
 import { exportBundle } from './export';
 import { importBundle } from './import';
 import { getTestDatabaseUrl } from '../../test/dbUrl';
@@ -127,6 +127,141 @@ describe('export → import round-trip', () => {
     expect(data.category).toEqual({
       contentTypeId: category!.id,
       entryId: news!.id,
+    });
+  });
+
+  describe('rich text references (#631)', () => {
+    /** An article that embeds and links to a page, exported and then deleted. */
+    async function exportArticle() {
+      const title = {
+        identifier: 'title',
+        name: 'Title',
+        type: FIELD_TYPES.ENTRY_TITLE,
+        required: true,
+        order: 0,
+      };
+      const page = await prisma.contentType.create({
+        data: { identifier: 'Page', name: 'Page', fields: { create: title } },
+      });
+      const article = await prisma.contentType.create({
+        data: {
+          identifier: 'Article',
+          name: 'Article',
+          fields: {
+            create: [
+              title,
+              {
+                identifier: 'body',
+                name: 'Body',
+                type: FIELD_TYPES.RICHTEXT,
+                required: false,
+                order: 1,
+              },
+            ],
+          },
+        },
+      });
+      const createEntry = (
+        contentTypeId: string,
+        name: string,
+        data: Prisma.InputJsonObject
+      ) =>
+        prisma.contentEntry.create({
+          data: {
+            contentTypeId,
+            entryTitle: name,
+            entryKey: name.toLowerCase(),
+            versions: {
+              create: {
+                data: { title: name, ...data },
+                entryTitle: name,
+                status: CONTENT_STATUSES.PUBLISHED,
+              },
+            },
+          },
+        });
+      const about = await createEntry(page.id, 'About', {});
+      const ref = {
+        contentTypeId: page.id,
+        entryId: about.id,
+        contentTypeIdentifier: 'Page',
+      };
+      const link = { ...ref, label: 'About us', target: null, rel: null };
+      await createEntry(article.id, 'Welcome', {
+        body: richtextBody(ref, link),
+      });
+
+      const bundle = await exportBundle(prisma, {
+        mode: 'all',
+        portable: true,
+      });
+      await reset();
+      return { bundle, oldIds: [page.id, about.id], link };
+    }
+
+    const richtextBody = (
+      embed: Prisma.InputJsonObject,
+      link: Prisma.InputJsonObject
+    ) => ({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'cmsEmbed', attrs: embed },
+            { type: 'cmsLink', attrs: link },
+          ],
+        },
+      ],
+    });
+
+    it('points embeds and links at the new ids', async () => {
+      const { bundle, oldIds } = await exportArticle();
+      for (const id of oldIds) {
+        expect(JSON.stringify(bundle)).not.toContain(id);
+      }
+
+      await importBundle(prisma, bundle, { mode: 'all' });
+
+      const about = await prisma.contentEntry.findFirstOrThrow({
+        where: { entryKey: 'about' },
+      });
+      const welcome = await prisma.contentEntry.findFirstOrThrow({
+        where: { entryKey: 'welcome' },
+        include: { versions: true },
+      });
+      const ref = {
+        contentTypeId: about.contentTypeId,
+        entryId: about.id,
+        contentTypeIdentifier: 'Page',
+      };
+      expect(oldIds).not.toContain(about.id);
+      expect(welcome.versions[0]!.data).toEqual({
+        title: 'Welcome',
+        body: richtextBody(ref, {
+          ...ref,
+          label: 'About us',
+          target: null,
+          rel: null,
+        }),
+      });
+    });
+
+    it("rejects a portable bundle whose links still hold another site's ids", async () => {
+      // What exports before #631 look like.
+      const { bundle, oldIds, link } = await exportArticle();
+      const welcome = bundle.entries!.find((e) => e.entryKey === 'welcome')!;
+      welcome.versions[0]!.data.body = richtextBody(
+        { contentTypeIdentifier: 'Page', entryKey: 'about' },
+        link
+      );
+
+      await expect(
+        importBundle(prisma, bundle, { mode: 'all' })
+      ).rejects.toThrow(
+        `Entry "Article:welcome" field "body" references missing entry ${oldIds[0]}:${oldIds[1]}`
+      );
+      expect(await prisma.contentEntry.count()).toBe(0);
     });
   });
 

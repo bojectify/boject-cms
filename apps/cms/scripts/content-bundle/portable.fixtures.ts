@@ -183,3 +183,28 @@ export const proseMirrorSingleEmbed = {
     },
   ],
 };
+
+/** An entry link as the editor saves it, after the server stamped its type. */
+export const storedEntryLink = {
+  type: 'cmsLink',
+  attrs: {
+    contentTypeId: 'aaa-uuid-ct',
+    entryId: 'post-uuid-1',
+    contentTypeIdentifier: 'BlogPost',
+    label: 'Read more',
+    target: '_blank',
+    rel: 'noopener noreferrer',
+  },
+};
+
+/** The same link in a portable bundle: no ids, everything else kept. */
+export const portableEntryLink = {
+  type: 'cmsLink',
+  attrs: {
+    contentTypeIdentifier: 'BlogPost',
+    entryKey: 'hello',
+    label: 'Read more',
+    target: '_blank',
+    rel: 'noopener noreferrer',
+  },
+};
