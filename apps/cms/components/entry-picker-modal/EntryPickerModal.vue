@@ -230,6 +230,7 @@ function handleCreate(contentTypeId: string) {
           icon="i-lucide-search"
           placeholder="Search entries..."
           class="w-full"
+          :data-testid="QA_ENTRY_PICKER_MODAL.SEARCH"
         />
 
         <!-- Entry list -->
@@ -241,9 +242,10 @@ function handleCreate(contentTypeId: string) {
         </div>
         <div v-else class="max-h-72 overflow-y-auto -mx-2">
           <div
-            v-for="entry in filteredEntries"
+            v-for="(entry, index) in filteredEntries"
             :key="entry.id"
             :data-entry-id="entry.id"
+            :data-testid="QA_ENTRY_PICKER_MODAL.OPTION(index)"
             class="flex items-center h-12 px-3 mx-0 rounded-lg gap-3 cursor-pointer transition-colors"
             :class="
               entry.id === highlightedEntryId
@@ -339,6 +341,7 @@ function handleCreate(contentTypeId: string) {
           <UButton
             color="primary"
             :disabled="!highlightedEntry"
+            :data-testid="QA_ENTRY_PICKER_MODAL.SAVE_BTN"
             @click="onSave"
           >
             Save

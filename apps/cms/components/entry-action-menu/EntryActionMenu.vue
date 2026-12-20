@@ -62,6 +62,7 @@ const items = computed<DropdownMenuItem[][]>(() => {
         ? 'Click again to confirm'
         : 'Unpublish',
       icon: 'i-lucide-eye-off',
+      'data-testid': QA_ENTRY_ACTION_MENU.UNPUBLISH,
       onSelect: (e?: Event) => {
         e?.preventDefault();
         handleUnpublish();
@@ -70,11 +71,13 @@ const items = computed<DropdownMenuItem[][]>(() => {
     lifecycle.push({
       label: 'Republish',
       icon: 'i-lucide-refresh-cw',
+      'data-testid': QA_ENTRY_ACTION_MENU.REPUBLISH,
       onSelect: () => emit('action', 'republish'),
     });
     lifecycle.push({
       label: 'Archive',
       icon: 'i-lucide-archive',
+      'data-testid': QA_ENTRY_ACTION_MENU.ARCHIVE,
       onSelect: () => openArchiveModal(),
     });
   }
@@ -82,6 +85,7 @@ const items = computed<DropdownMenuItem[][]>(() => {
     lifecycle.push({
       label: 'Unarchive',
       icon: 'i-lucide-archive-restore',
+      'data-testid': QA_ENTRY_ACTION_MENU.UNARCHIVE,
       onSelect: () => emit('action', 'unarchive'),
     });
   }
@@ -90,6 +94,7 @@ const items = computed<DropdownMenuItem[][]>(() => {
     {
       label: 'Delete',
       icon: 'i-lucide-trash-2',
+      'data-testid': QA_ENTRY_ACTION_MENU.DELETE,
       color: 'error' as const,
       onSelect: () => emit('action', 'delete'),
     },

@@ -18,6 +18,7 @@ const emit = defineEmits<{
     <button
       v-if="!value"
       type="button"
+      :data-testid="QA_RELATION_FIELD.ADD_BTN"
       class="w-full flex items-center justify-center h-16 rounded-lg border-2 border-dashed border-accented bg-muted gap-2 cursor-pointer hover:border-accented transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
       @click="emit('add')"
     >

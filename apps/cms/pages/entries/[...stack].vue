@@ -6,6 +6,7 @@ import {
   type PaneOrchestrator,
 } from '~/composables/paneOrchestrator';
 import { parseStack, stackHref, type PaneSegment } from '~/utils/paneStack';
+import { QA_RELATION_FIELD } from '~/components/relation-field/relationField.config';
 import type { EntryAction } from '~/components/entry-action-menu/entryActionMenu.types';
 
 // Key the page by root entry only, so opening/closing panes and
@@ -579,6 +580,7 @@ function handlePaneSaved(
               size="xl"
             >
               <RelationField
+                :test-id="QA_RELATION_FIELD.FIELD(field.key)"
                 :value="getRelationValue(value)"
                 :entry-title="resolvedRelations[field.key]?.entryTitle ?? null"
                 :content-type-name="
