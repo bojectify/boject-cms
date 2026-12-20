@@ -6,7 +6,7 @@ import { createHmac } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { prisma } from '../../utils/prisma';
 import { resetRateLimitStore } from '../../utils/rateLimit';
-import { runWorkerTick } from '../../utils/webhookWorker';
+import { runWorkerTick, webhookFetch } from '../../utils/webhookWorker';
 import { FIELD_TYPES } from '../../../utils/fieldTypes';
 import { CONTENT_STATUSES } from '../../../utils/contentStatus';
 
@@ -74,10 +74,7 @@ async function startStub(
 async function tickWorker(): Promise<void> {
   await runWorkerTick({
     prisma: prisma as never,
-    // Use Node's global fetch for outbound webhook HTTP calls — the
-    // Nuxt test-utils `fetch` resolves against the dev server's base URL and
-    // would treat an absolute http://127.0.0.1:PORT/ URL as a nested path.
-    fetch: (url, init) => globalThis.fetch(url, init),
+    fetch: webhookFetch,
     now: () => new Date(),
   });
 }
