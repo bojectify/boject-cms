@@ -51,8 +51,8 @@ const allColumns = computed<TableColumn<Record<string, unknown>>[]>(() => {
     : base;
 });
 
-// Option A: whole-row click navigates. Binding UTable's `onSelect` also tags
-// each <tr> role="button" + data-selectable, which pulls in the themed
+// Option A: whole-row click navigates. Binding UTable's `onSelect` also makes
+// each <tr> focusable + data-selectable, which pulls in the themed
 // hover:bg-elevated/50 (light + dark) for free — so the only style we add is
 // cursor-pointer. UTable's own row-click guard skips clicks whose target is a
 // <button> (the UCheckbox) or an <a> (the title link), so shift-range

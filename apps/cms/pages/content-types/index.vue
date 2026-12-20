@@ -42,7 +42,7 @@ const tableData = computed(() =>
 );
 
 // Whole-row click → the content-type editor, mirroring ContentTable's rows.
-// Binding onSelect makes UTable tag each <tr> role="button" + data-selectable
+// Binding onSelect makes UTable set each <tr> focusable + data-selectable
 // (free hover:bg-elevated/50, light + dark); the name <a> is auto-excluded from
 // the row click by UTable's guard, so it keeps its cmd-click / new-tab powers.
 function openContentType(

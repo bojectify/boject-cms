@@ -67,11 +67,13 @@ type Toast = { title?: string; description?: string; color?: string };
 declare global {
   interface Window {
     __storybook_toasts__: Toast[];
+    __storybook_navigations__: string[];
   }
 }
 
 if (typeof window !== 'undefined') {
   window.__storybook_toasts__ = [];
+  window.__storybook_navigations__ = [];
 }
 
 export function useToast() {
@@ -90,5 +92,10 @@ export function useToast() {
   };
 }
 
-// Stub navigation — we never actually navigate in Storybook.
-export async function navigateTo() {}
+// Stub navigation — we never actually navigate in Storybook. Targets are
+// captured to window so play functions can assert on them.
+export async function navigateTo(to: string) {
+  if (typeof window !== 'undefined') {
+    window.__storybook_navigations__.push(to);
+  }
+}
