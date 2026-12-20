@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // #499: decides whether a PR's changed files can change the CMS image, so the
-// `image-smoke` CI job only builds + smoke-tests the image when it could.
+// image smoke test (.github/workflows/image-smoke.yml) only builds +
+// smoke-tests the image when it could.
 const SCRIPT = fileURLToPath(
   new URL('./image-inputs-changed.sh', import.meta.url)
 );
@@ -26,7 +27,7 @@ describe('image-inputs-changed.sh (#499)', () => {
     'package.json',
     'LICENSE',
     '.dockerignore',
-    '.github/workflows/pull-request.yml',
+    '.github/workflows/image-smoke.yml',
     'scripts/image-inputs-changed.sh',
   ])('%s changes the image', (p) => {
     expect(changed([p])).toBe('true');
@@ -40,6 +41,9 @@ describe('image-inputs-changed.sh (#499)', () => {
     'apps/cms-legacy/index.ts',
     '.github/workflows/publish-cms-image.yml',
     '.github/workflows/publish.yml',
+    '.github/workflows/pull-request.yml',
+    '.github/workflows/main.yml',
+    '.github/workflows/checks.yml',
     'scripts/release-notes.sh',
   ])('%s does not', (p) => {
     expect(changed([p])).toBe('false');

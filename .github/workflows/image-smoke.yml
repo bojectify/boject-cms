@@ -1,0 +1,130 @@
+# Builds the CMS image and runs the smoke test and browser tests against it,
+# but only when the change touched something the image is built from (#499).
+# Called by the pull request pipeline, and by the main pipeline after a merge,
+# which also fills the build cache that pull requests read (#646).
+#
+# When nothing relevant changed, `smoke` is skipped and the call still
+# counts as passed.
+name: Image smoke test
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # Did this change touch anything the CMS image is built from? (#499)
+  # Any doubt (no usable base commit, a failed diff) counts as "yes".
+  changes:
+    name: Did image inputs change?
+    runs-on: ubuntu-latest
+    outputs:
+      cms: ${{ steps.filter.outputs.cms }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect image inputs
+        id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          decide() {
+            echo "cms=$1" >> "$GITHUB_OUTPUT"
+            echo "image inputs changed: $1 ($2)"
+          }
+          if [ "$EVENT" = "pull_request" ]; then
+            range="$BASE...$HEAD"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
+            || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            decide true "no usable base commit for this push"
+            exit 0
+          else
+            range="$BEFORE..$AFTER"
+          fi
+          # --no-renames: a file moved OUT of an image path lists its old path
+          # too. core.quotePath=false: non-ASCII paths aren't wrapped in quotes.
+          if ! files="$(git -c core.quotePath=false diff --no-renames --name-only "$range")"; then
+            decide true "git diff $range failed"
+            exit 0
+          fi
+          if ! cms="$(printf '%s\n' "$files" | bash scripts/image-inputs-changed.sh)" \
+            || { [ "$cms" != true ] && [ "$cms" != false ]; }; then
+            decide true "image-inputs-changed.sh failed or printed '${cms:-}'"
+            exit 0
+          fi
+          decide "$cms" "git diff $range"
+
+  # Build the CMS image and run apps/cms/docker/smoke-test.sh against it (#499):
+  # the only check that sees a broken image boot or a setting fixed at build
+  # time. Mirrors the gate in publish-cms-image.yml (amd64, full test). The
+  # scaffolder smoke test (packages/create-boject-cms/scripts/smoke-test.sh)
+  # is not run here yet.
+  smoke:
+    name: Build and smoke test
+    needs: changes
+    # A skipped required check counts as passing, so run whenever `changes`
+    # didn't positively say "no image input changed".
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.cms != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the image (load)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/cms/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: boject/cms:gate
+          cache-from: type=gha,scope=linux-amd64
+          cache-to: type=gha,scope=linux-amd64,mode=max
+
+      - name: Smoke test
+        env:
+          SMOKE_IMAGE: boject/cms:gate
+        run: apps/cms/docker/smoke-test.sh
+
+      # Browser tests against the same image (#603). `--ignore-scripts`: the
+      # runner only needs Playwright, not a built canvas or a prepared Nuxt.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: latest
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter cms
+
+      - name: Install Playwright browser
+        working-directory: apps/cms
+        run: node_modules/.bin/playwright install --with-deps chromium
+        timeout-minutes: 8
+
+      - name: Browser tests
+        id: browser
+        env:
+          BROWSER_TEST_IMAGE: boject/cms:gate
+        run: apps/cms/docker/browser-test.sh
+
+      - name: Upload the Playwright report
+        if: ${{ failure() && steps.browser.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            apps/cms/playwright-report
+            apps/cms/test-results
+          retention-days: 7

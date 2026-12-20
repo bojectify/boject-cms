@@ -266,14 +266,20 @@ pre-commit. There is no pre-push hook: CI is the test gate. Every PR runs the
 `Pull request pipeline` check must pass before the PR can merge. It passes when
 every job in the pipeline passed or was skipped:
 
-- `ci`: lint, format, typecheck and the full `pnpm test`.
-- `image-smoke`: builds the CMS image and runs
+- [`checks.yml`](.github/workflows/checks.yml): lint, format, typecheck and the
+  full `pnpm test`.
+- [`image-smoke.yml`](.github/workflows/image-smoke.yml): builds the CMS image
+  and runs
   [`apps/cms/docker/smoke-test.sh`](apps/cms/docker/smoke-test.sh) and the
   browser tests against it. It runs only when the PR touches something the
   image is built from (`apps/cms/`, `starters/`, the lockfile and the other
   paths in [`scripts/image-inputs-changed.sh`](scripts/image-inputs-changed.sh)).
 
-To make a new job required, add it to the `needs` of the `pipeline` job.
+Each part is its own workflow, called from `pull-request.yml`. To add a
+required part, call its workflow there and add the job to the `needs` of the
+`pipeline` job. After a merge, the main pipeline
+([`main.yml`](.github/workflows/main.yml)) runs the image smoke test again,
+which keeps the image build cache warm for pull requests.
 
 Run `pnpm test`, or the suite for the package you changed, locally when
 your change warrants it, to catch failures before the ~10-minute CI round trip.

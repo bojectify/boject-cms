@@ -1,0 +1,20 @@
+# Main pipeline (#646): runs after a merge to main. For now it only runs the
+# image smoke test, so the image build cache that pull requests read stays
+# current (#499): a pull request can read main's cache but not another pull
+# request's.
+name: Main pipeline
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    uses: ./.github/workflows/image-smoke.yml
