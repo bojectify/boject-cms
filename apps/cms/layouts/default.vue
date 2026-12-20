@@ -85,7 +85,14 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => [
         <UDashboardNavbar>
           <template #right>
             <UDropdownMenu :items="userMenuItems" size="xl">
-              <UAvatar :alt="fullName" size="xl" />
+              <UButton
+                color="neutral"
+                variant="ghost"
+                aria-label="Account menu"
+                class="rounded-full p-0"
+              >
+                <UAvatar :alt="fullName" size="xl" />
+              </UButton>
             </UDropdownMenu>
           </template>
         </UDashboardNavbar>
