@@ -55,7 +55,7 @@ Import checks every version of every entry against the target's fields, with the
     Article "spring-launch" (PUBLISHED): Title is required
     Article "spring-launch" (DRAFT): Rating must be a number
 
-- Entries that were valid when they were saved can fail if a field's rules have changed since. Use `--dry-run` to list the problems first.
+- Entries that were valid when they were saved can fail if a field's rules have changed since. Use `--dry-run` to list the problems first. This includes a field that was left empty and later became required: it needs a value, even if the field has a default.
 - A required field missing from the bundle gets its default, if it has one. One that is explicitly empty is rejected.
 - Archived versions are checked, and so are entries that `--on-conflict skip` would skip.
 - `content:validate` applies the same rules, but only to entries whose content type is in the bundle.

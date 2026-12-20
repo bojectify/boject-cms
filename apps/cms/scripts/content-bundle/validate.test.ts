@@ -250,6 +250,30 @@ describe('validateBundle — entry field values (#498)', () => {
     ).toEqual(['portable']);
   });
 
+  it('says which version is wrong when several share a status', () => {
+    const archived = (data: Record<string, unknown>) =>
+      version('ARCHIVED', { data });
+    expect(
+      validateBundle(
+        ratedArticle([
+          archived({ title: 'One' }),
+          archived({}),
+          version('DRAFT', { data: {} }),
+        ])
+      ).errors.map((e) => e.path)
+    ).toEqual([
+      'Article "spring-launch" (ARCHIVED, 2 of 2)',
+      'Article "spring-launch" (DRAFT)',
+    ]);
+  });
+
+  it('copes with a very large number of problems', () => {
+    const bad = version('ARCHIVED', { data: {} });
+    expect(
+      validateBundle(ratedArticle(Array(200_000).fill(bad))).errors
+    ).toHaveLength(200_000);
+  });
+
   it('skips values with entryValues: false', () => {
     const bad = ratedArticle([version('DRAFT', { data: { rating: 'x' } })]);
     expect(validateBundle(bad, { entryValues: false }).ok).toBe(true);

@@ -115,7 +115,8 @@ export function validateBundle(
     const fieldsByType = new Map(
       contentTypes.map((t) => [t.identifier, t.fields])
     );
-    errors.push(...validateEntryValues(entries, fieldsByType, portable));
+    const problems = validateEntryValues(entries, fieldsByType, portable);
+    return { ok: problems.length === 0, errors: problems };
   }
 
   return { ok: errors.length === 0, errors };
@@ -381,13 +382,29 @@ export function validateEntryValues(
   return entries.flatMap((entry) => {
     const fields = fieldsByType.get(entry.contentTypeIdentifier);
     if (!fields) return [];
-    return entry.versions.flatMap((version) =>
+    const labels = versionLabels(entry.versions);
+    return entry.versions.flatMap((version, i) =>
       entryFieldProblems(fillRequiredDefaults(version.data, fields), fields, {
         portable,
       }).map(({ message }) => ({
-        path: `${entry.contentTypeIdentifier} "${entry.entryKey}" (${version.status})`,
+        path: `${entry.contentTypeIdentifier} "${entry.entryKey}" (${labels[i]})`,
         message,
       }))
     );
+  });
+}
+
+/** Each version's status, numbered when an entry has several with that status. */
+function versionLabels(versions: readonly BundleEntryVersion[]): string[] {
+  const total = new Map<string, number>();
+  for (const { status } of versions) {
+    total.set(status, (total.get(status) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return versions.map(({ status }) => {
+    const n = (seen.get(status) ?? 0) + 1;
+    seen.set(status, n);
+    const of = total.get(status)!;
+    return of > 1 ? `${status}, ${n} of ${of}` : status;
   });
 }

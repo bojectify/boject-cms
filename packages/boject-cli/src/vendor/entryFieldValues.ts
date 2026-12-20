@@ -228,14 +228,18 @@ function multirelationProblems(
   return problems;
 }
 
-/** Relations allow any content type when the field doesn't list any. */
+/**
+ * Relations allow any content type when the field doesn't list any. A raw ref
+ * is compared by id and a portable one by identifier, as it has nothing else.
+ */
 function relationTargetProblems(
   ref: Record<string, unknown>,
   field: EntryFieldDef,
   portable: boolean
 ): string[] {
   const allowed = allowList(field.options, 'targetContentType');
-  if (listsNothing(allowed) || isAllowed(ref, allowed, portable)) return [];
+  const list = portable ? allowed.identifiers : allowed.ids;
+  if (list.length === 0 || isAllowed(ref, allowed, portable)) return [];
   return [
     `${field.name} references a content type that is not allowed for this field (${describeType(ref, portable)})`,
   ];

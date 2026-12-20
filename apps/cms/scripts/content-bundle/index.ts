@@ -53,7 +53,7 @@ Commands:
   export     Export content types and/or entries to a JSON bundle.
              Defaults to ./generated/content-bundle-<mode>.json.
   import     Import a JSON bundle into the CMS.
-  validate   Validate a JSON bundle's shape without touching the DB.
+  validate   Validate a JSON bundle without touching the DB.
 
 Flags:
   --schema       Only content types (default for export)

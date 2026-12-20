@@ -393,7 +393,7 @@ These scripts are forwarded from the workspace root to `apps/cms/` via `pnpm --f
 | `pnpm apikey:revoke`       | Revoke an API key by prefix                                                                                        |
 | `pnpm content:export`      | Export dynamic content types/entries as JSON                                                                       |
 | `pnpm content:import`      | Import a content bundle                                                                                            |
-| `pnpm content:validate`    | Validate a bundle's shape without touching DB                                                                      |
+| `pnpm content:validate`    | Validate a bundle without touching the DB                                                                          |
 | `pnpm starters:build`      | Build overlay-based starter bundles                                                                                |
 | `pnpm starters:check`      | Verify committed starter outputs are current                                                                       |
 

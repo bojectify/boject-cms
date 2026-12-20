@@ -281,7 +281,7 @@ const ENTRIES_USAGE = `Usage: boject entries <command> [flags]
 Commands:
   export             Fetch entries from a CMS and write a bundle to disk.
   import <path>      Push a local entries bundle to a CMS.
-  validate <path>    Validate an entries bundle's shape (no network).
+  validate <path>    Validate an entries bundle (no network).
 
 Run \`boject entries <command> --help\` for command-specific flags.
 `;
@@ -319,7 +319,8 @@ Flags:
 
 const ENTRIES_VALIDATE_USAGE = `Usage: boject entries validate <path>
 
-Validates an entries bundle's shape. No network.
+Validates an entries bundle. No network. Field values are checked only for
+content types the bundle carries.
 `;
 
 const MCP_USAGE = `Usage: boject mcp

@@ -152,6 +152,15 @@ describe('entryFieldProblems', () => {
     ]);
   });
 
+  it('allows any type for a raw relation when only identifiers are listed', () => {
+    // The API has always compared ids, and a hand-written bundle can store
+    // options without any.
+    const ref = { contentTypeId: PAGE, entryId: E1 };
+    const options = { targetContentTypeIdentifiers: ['Page'] };
+    expect(messages('RELATION', options, ref)).toEqual([]);
+    expect(messages('MULTIRELATION', options, [ref])).toEqual([]);
+  });
+
   it('reports every problem, in field order', () => {
     expect(
       entryFieldProblems({ rating: 'x' }, [

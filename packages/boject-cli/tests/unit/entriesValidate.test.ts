@@ -1,6 +1,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runEntriesValidate } from '../../src/commands/entries/validate.js';
 
@@ -133,8 +133,31 @@ describe('runEntriesValidate', () => {
         '✓ Bundle valid',
         '  1 entry',
         '  Field values not checked: this bundle has no content types.',
-        `  Run \`boject entries import ${path} --dry-run\` to check them against your CMS.`,
+        `  Run \`boject entries import "${path}" --dry-run\` to check them against your CMS.`,
       ]);
+    });
+
+    it('prints an absolute path, because import resolves paths differently', async () => {
+      const path = join(workDir, 'entries.boject.json');
+      await outputFor({ entries: [entry] });
+      lines.length = 0;
+      await runEntriesValidate({
+        path: relative(process.cwd(), path),
+        stdout,
+        stderr,
+      });
+      expect(lines.at(-1)).toContain(`import "${path}" --dry-run`);
+    });
+
+    it('names the content types that are missing from the bundle', async () => {
+      const { output } = await outputFor({
+        contentTypes: [pageType],
+        entries: [entry, { ...entry, contentTypeIdentifier: 'Article' }],
+      });
+      expect(output[2]).toBe(
+        "  Field values not checked for Article: not in this bundle's content types."
+      );
+      expect(output[3]).toContain('--dry-run');
     });
 
     it('says nothing when the bundle has content types, or no entries', async () => {
