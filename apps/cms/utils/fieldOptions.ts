@@ -7,9 +7,10 @@ import type { FieldType } from '#prisma';
  *
  * `.default([])` on every array preserves today's behavior: null options,
  * missing keys, and explicitly empty arrays all parse to "no allow-list
- * configured." `z.string().uuid()` is intentional — persisted data is
+ * configured." `z.guid()` is intentional — persisted data is
  * UUID-validated on the write path, so malformed UUIDs at read-time mean
- * data corruption and we want to fail loudly.
+ * data corruption and we want to fail loudly. `z.uuid()` is stricter and
+ * would reject IDs that an imported bundle may contain.
  *
  * Extra keys not declared in the schema are silently dropped (z.object's
  * default behavior). We favour forward-compatibility over stowaway
@@ -35,12 +36,12 @@ export const NumberOptionsSchema = z.object({
 });
 
 export const RelationOptionsSchema = z.object({
-  targetContentTypeIds: z.array(z.string().uuid()).default([]),
+  targetContentTypeIds: z.array(z.guid()).default([]),
 });
 
 export const RichtextOptionsSchema = z.object({
-  targetContentTypeIds: z.array(z.string().uuid()).default([]),
-  linkTargetContentTypeIds: z.array(z.string().uuid()).default([]),
+  targetContentTypeIds: z.array(z.guid()).default([]),
+  linkTargetContentTypeIds: z.array(z.guid()).default([]),
 });
 
 /**

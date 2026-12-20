@@ -180,8 +180,8 @@ importers:
         specifier: ^4.1.0
         version: 4.1.0(vue@3.5.47(typescript@5.9.3))
       zod:
-        specifier: ^3.25.76
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@iconify-json/lucide':
         specifier: ^1.2.98
@@ -197,7 +197,7 @@ importers:
         version: 4.5.0(9a04bfe43220dbc2c81cdc08477d3845)
       '@nuxt/ui':
         specifier: 4.4.0
-        version: 4.4.0(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/y-tiptap@3.0.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(aws4fetch@1.0.20)(change-case@5.4.4)(db0@0.3.4(@electric-sql/pglite@0.4.3)(mysql2@3.24.4(@types/node@24.12.2)))(embla-carousel@8.6.0)(ioredis@5.9.3(supports-color@10.2.2))(magicast@0.5.5)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(sortablejs@1.14.0)(tailwindcss@4.3.5)(typescript@5.9.3)(valibot@1.4.2(typescript@5.9.3))(vite@8.4.4(@types/node@24.12.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue-router@4.6.4(vue@3.5.47(typescript@5.9.3)))(vue@3.5.47(typescript@5.9.3))(yjs@13.6.29)(zod@3.25.76)
+        version: 4.4.0(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/y-tiptap@3.0.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(aws4fetch@1.0.20)(change-case@5.4.4)(db0@0.3.4(@electric-sql/pglite@0.4.3)(mysql2@3.24.4(@types/node@24.12.2)))(embla-carousel@8.6.0)(ioredis@5.9.3(supports-color@10.2.2))(magicast@0.5.5)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(sortablejs@1.14.0)(tailwindcss@4.3.5)(typescript@5.9.3)(valibot@1.4.2(typescript@5.9.3))(vite@8.4.4(@types/node@24.12.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue-router@4.6.4(vue@3.5.47(typescript@5.9.3)))(vue@3.5.47(typescript@5.9.3))(yjs@13.6.29)(zod@4.6.7)
       '@storybook/addon-vitest':
         specifier: ~10.6.10
         version: 10.6.10(@vitest/browser-playwright@4.1.12)(@vitest/browser@4.1.12)(react@19.2.4)(storybook@10.6.10(@types/react@19.2.14)(prettier@3.10.3)(react@19.2.4))(vitest@4.1.12)
@@ -269,7 +269,7 @@ importers:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.0
-        version: 1.32.2(supports-color@10.2.2)(zod@3.25.76)
+        version: 1.32.2(supports-color@10.2.2)(zod@4.6.7)
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -280,8 +280,8 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
       zod:
-        specifier: ^3.25.76
-        version: 3.25.76
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@prisma/adapter-pg':
         specifier: ^7.10.1
@@ -8552,8 +8552,8 @@ packages:
     peerDependencies:
       zod: ^3.25.28 || ^4
 
-  zod@3.25.76:
-    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
 
@@ -9865,7 +9865,7 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
-  '@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@3.25.76)':
+  '@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 2.1.13(hono@4.13.27)
       ajv: 8.20.0
@@ -9882,8 +9882,8 @@ snapshots:
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
       raw-body: 3.0.2
-      zod: 3.25.76
-      zod-to-json-schema: 3.25.2(zod@3.25.76)
+      zod: 4.6.7
+      zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -10547,7 +10547,7 @@ snapshots:
       - unloader
       - webpack
 
-  '@nuxt/ui@4.4.0(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/y-tiptap@3.0.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(aws4fetch@1.0.20)(change-case@5.4.4)(db0@0.3.4(@electric-sql/pglite@0.4.3)(mysql2@3.24.4(@types/node@24.12.2)))(embla-carousel@8.6.0)(ioredis@5.9.3(supports-color@10.2.2))(magicast@0.5.5)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(sortablejs@1.14.0)(tailwindcss@4.3.5)(typescript@5.9.3)(valibot@1.4.2(typescript@5.9.3))(vite@8.4.4(@types/node@24.12.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue-router@4.6.4(vue@3.5.47(typescript@5.9.3)))(vue@3.5.47(typescript@5.9.3))(yjs@13.6.29)(zod@3.25.76)':
+  '@nuxt/ui@4.4.0(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/y-tiptap@3.0.2(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(aws4fetch@1.0.20)(change-case@5.4.4)(db0@0.3.4(@electric-sql/pglite@0.4.3)(mysql2@3.24.4(@types/node@24.12.2)))(embla-carousel@8.6.0)(ioredis@5.9.3(supports-color@10.2.2))(magicast@0.5.5)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(sortablejs@1.14.0)(tailwindcss@4.3.5)(typescript@5.9.3)(valibot@1.4.2(typescript@5.9.3))(vite@8.4.4(@types/node@24.12.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue-router@4.6.4(vue@3.5.47(typescript@5.9.3)))(vue@3.5.47(typescript@5.9.3))(yjs@13.6.29)(zod@4.6.7)':
     dependencies:
       '@floating-ui/dom': 1.7.5
       '@iconify/vue': 5.0.0(vue@3.5.47(typescript@5.9.3))
@@ -10618,7 +10618,7 @@ snapshots:
     optionalDependencies:
       valibot: 1.4.2(typescript@5.9.3)
       vue-router: 4.6.4(vue@3.5.47(typescript@5.9.3))
-      zod: 3.25.76
+      zod: 4.6.7
     transitivePeerDependencies:
       - '@azure/app-configuration'
       - '@azure/cosmos'
@@ -17639,8 +17639,8 @@ snapshots:
       normalize-path: 3.0.0
       readable-stream: 4.7.0
 
-  zod-to-json-schema@3.25.2(zod@3.25.76):
+  zod-to-json-schema@3.25.2(zod@4.6.7):
     dependencies:
-      zod: 3.25.76
+      zod: 4.6.7
 
-  zod@3.25.76: {}
+  zod@4.6.7: {}

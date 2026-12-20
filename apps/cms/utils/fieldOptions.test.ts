@@ -234,6 +234,13 @@ describe('parseFieldOptions', () => {
       ).toEqual({ targetContentTypeIds: [UUID_A] });
     });
 
+    it('accepts IDs that are not strict RFC 9562 UUIDs', () => {
+      const id = '11111111-1111-1111-1111-111111111111';
+      expect(
+        RelationOptionsSchema.parse({ targetContentTypeIds: [id] })
+      ).toEqual({ targetContentTypeIds: [id] });
+    });
+
     it('RichtextOptionsSchema parses both allow-lists directly', () => {
       expect(
         RichtextOptionsSchema.parse({
