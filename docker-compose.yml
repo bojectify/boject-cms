@@ -2,7 +2,7 @@ services:
   db:
     # Pinned by digest: with the bare tag, any newer `postgres:17` pulled on
     # this machine made the next `up` replace this container, and `dev` with
-    # it (#654). To update, change the digest. This one is 17.12.
+    # it (#654). To update, change the digest.
     image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
     restart: unless-stopped
     # All dev ports declared on db because `dev` shares db's network namespace
