@@ -478,9 +478,10 @@ All three artifacts (the `ghcr.io/bojectify/boject-cms` image, `@boject/cli`,
    succeeded.
 
 To check a change to the publish workflows without releasing, run the publish
-pipeline by hand from the Actions tab (it needs to be on `main`). A manual run
-is a dry run: it builds everything and runs `npm publish --dry-run`, and pushes
-no image.
+pipeline by hand from the Actions tab, on `main` or on your branch. A manual run
+is a dry run: it builds everything and runs `npm publish --dry-run` under a
+throwaway `-dryrun.<run id>` version (npm rejects a dry run of a version that's
+already published), and pushes no image.
 
 **npm trusted publishing:** npm publishes without a token, and checks the
 filename of the workflow that _started_ the run. On npmjs.com, `@boject/cli`

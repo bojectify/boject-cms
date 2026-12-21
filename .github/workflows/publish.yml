@@ -7,7 +7,9 @@
 # on npmjs.com, or their publishes fail with ENEEDAUTH.
 #
 # A manual run is a dry run: it builds and checks everything, runs
-# `npm publish --dry-run`, and pushes no image.
+# `npm publish --dry-run` under a throwaway `-dryrun.<run id>` version (npm
+# rejects a dry run of a version that's already published), and pushes no
+# image.
 name: Publish pipeline
 
 on:
