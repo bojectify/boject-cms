@@ -5,7 +5,7 @@ import {
   openPage,
   unique,
   waitUntilSearchable,
-} from './helpers';
+} from '../support/helpers';
 
 // GraphiQL isn't our page, so there are no test IDs to use here.
 test('runs a search in GraphiQL', async ({ page }) => {

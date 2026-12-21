@@ -2,7 +2,7 @@ import { expect, test } from 'playwright/test';
 import { QA_CONTENT_EDITOR } from '~/components/content-editor/contentEditor.config';
 import { QA_ENTRY_SIDEBAR } from '~/components/entry-sidebar/entrySidebar.config';
 import { QA_RICH_TEXT_EDITOR } from '~/components/rich-text-editor/richTextEditor.config';
-import { contentTypeId, openPage, unique } from './helpers';
+import { contentTypeId, openPage, unique } from '../support/helpers';
 
 test('creates an entry with rich text, saves it and publishes it', async ({
   page,

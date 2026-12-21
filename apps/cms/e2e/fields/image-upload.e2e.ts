@@ -2,7 +2,7 @@ import { expect, test } from 'playwright/test';
 import { QA_CONTENT_EDITOR } from '~/components/content-editor/contentEditor.config';
 import { QA_ENTRY_SIDEBAR } from '~/components/entry-sidebar/entrySidebar.config';
 import { QA_IMAGE_FIELD } from '~/components/image-field/imageField.config';
-import { contentTypeId, openPage, unique } from './helpers';
+import { contentTypeId, openPage, unique } from '../support/helpers';
 
 test('uploads an image and loads a resized version', async ({ page }) => {
   const preview = page.getByTestId(QA_IMAGE_FIELD.PREVIEW);

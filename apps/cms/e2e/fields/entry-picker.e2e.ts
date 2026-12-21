@@ -3,7 +3,12 @@ import { QA_CONTENT_EDITOR } from '~/components/content-editor/contentEditor.con
 import { QA_ENTRY_PICKER_MODAL } from '~/components/entry-picker-modal/entryPickerModal.config';
 import { QA_ENTRY_SIDEBAR } from '~/components/entry-sidebar/entrySidebar.config';
 import { QA_RELATION_FIELD } from '~/components/relation-field/relationField.config';
-import { contentTypeId, createEntry, openPage, unique } from './helpers';
+import {
+  contentTypeId,
+  createEntry,
+  openPage,
+  unique,
+} from '../support/helpers';
 
 test('links an entry chosen in the entry picker', async ({ page }) => {
   const author = unique('Picked author');

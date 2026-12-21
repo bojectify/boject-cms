@@ -1,5 +1,5 @@
 import { defineConfig, devices } from 'playwright/test';
-import { SIGNED_IN_STATE } from './e2e/signedInState';
+import { SIGNED_IN_STATE } from './e2e/support/signedInState';
 
 // Browser tests against the built image. Run them with
 // apps/cms/docker/browser-test.sh, which starts the app and sets these

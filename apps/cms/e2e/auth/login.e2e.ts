@@ -1,6 +1,6 @@
 import { expect, test } from 'playwright/test';
 import { QA_DEFAULT_LAYOUT } from '~/layouts/default/defaultLayout.config';
-import { signIn } from './helpers';
+import { signIn } from '../support/helpers';
 
 // Start signed out.
 test.use({ storageState: { cookies: [], origins: [] } });
