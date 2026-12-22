@@ -5,7 +5,12 @@ import { QA_QUERY_BUILDER } from '~/components/query-builder/queryBuilder.config
 import { QA_QUERY_CHIPS } from '~/components/query-chips/queryChips.config';
 import { QA_QUERY_DROPDOWN } from '~/components/query-dropdown/queryDropdown.config';
 import { QA_VALUE_EDITOR } from '~/components/value-editor/valueEditor.config';
-import { createEntry, openPage, unique, waitUntilSearchable } from './helpers';
+import {
+  createEntry,
+  openPage,
+  unique,
+  waitUntilSearchable,
+} from '../support/helpers';
 
 test('filters entries with the search palette', async ({ page }) => {
   const metaTitle = unique('Meta');

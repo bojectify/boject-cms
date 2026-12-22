@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from 'playwright/test';
 import { QA_CONTENT_EDITOR } from '~/components/content-editor/contentEditor.config';
 import { QA_ENTRY_SIDEBAR } from '~/components/entry-sidebar/entrySidebar.config';
 import { QA_RICH_TEXT_EDITOR } from '~/components/rich-text-editor/richTextEditor.config';
-import { contentTypeId, openPage, unique } from './helpers';
+import { contentTypeId, openPage, unique } from '../support/helpers';
 
 // Tables in the rich text editor (#626). ProseMirror draws the table, so its
 // cells have no test ids: they're found inside the editor's content.

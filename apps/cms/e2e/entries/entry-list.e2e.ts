@@ -4,7 +4,12 @@ import { QA_CONTENT_EDITOR } from '~/components/content-editor/contentEditor.con
 import { QA_CONTENT_TABLE } from '~/components/content-table/contentTable.config';
 import { QA_ENTRY_ACTION_MENU } from '~/components/entry-action-menu/entryActionMenu.config';
 import { QA_ENTRY_SIDEBAR } from '~/components/entry-sidebar/entrySidebar.config';
-import { contentTypeId, createEntry, openPage, unique } from './helpers';
+import {
+  contentTypeId,
+  createEntry,
+  openPage,
+  unique,
+} from '../support/helpers';
 
 test('selects a row without opening it, then opens it with the keyboard', async ({
   page,

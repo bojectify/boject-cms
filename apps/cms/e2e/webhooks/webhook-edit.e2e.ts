@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'playwright/test';
 import { QA_WEBHOOK_PAGE } from '~/pages/webhooks/webhookPage.config';
-import { contentTypeId, env, openPage, unique } from './helpers';
+import { contentTypeId, env, openPage, unique } from '../support/helpers';
 
 test('saves a new webhook URL and shows a test delivery to it', async ({
   page,

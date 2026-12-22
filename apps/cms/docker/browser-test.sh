@@ -9,7 +9,9 @@ set -euo pipefail
 #   bash apps/cms/docker/browser-test.sh                  # build the image first
 #   BROWSER_TEST_IMAGE=boject/cms:dev bash …/browser-test.sh   # reuse an image
 #
-# Extra arguments go to `playwright test`.
+# Extra arguments go to `playwright test`, so a folder name runs one area:
+#
+#   bash apps/cms/docker/browser-test.sh webhooks/
 #
 # The production session cookie is `Secure`, which browsers accept over plain
 # HTTP only on `localhost`. Locally the browser runs in the dev image, sharing
@@ -78,7 +80,7 @@ docker run -d --name "$PREFIX-meili" --network "$NETWORK_NAME" \
 
 docker run -d --name "$PREFIX-receiver" --network "$NETWORK_NAME" \
   --ip "$RECEIVER_IP" --network-alias hook.example \
-  -v "$REPO_ROOT/apps/cms/e2e/webhookReceiver.mjs:/webhookReceiver.mjs:ro" \
+  -v "$REPO_ROOT/apps/cms/e2e/support/webhookReceiver.mjs:/webhookReceiver.mjs:ro" \
   --entrypoint node "$IMAGE_TAG" /webhookReceiver.mjs >/dev/null
 
 log "starting cms"

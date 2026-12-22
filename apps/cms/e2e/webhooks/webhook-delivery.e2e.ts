@@ -3,7 +3,7 @@ import { expect, test } from 'playwright/test';
 import { QA_ENTRY_SIDEBAR } from '~/components/entry-sidebar/entrySidebar.config';
 import { QA_WEBHOOK_SECRET_REVEAL } from '~/components/webhook-secret-reveal/webhookSecretReveal.config';
 import { QA_NEW_WEBHOOK_PAGE } from '~/pages/webhooks/newWebhookPage.config';
-import { createEntry, env, openPage, unique } from './helpers';
+import { createEntry, env, openPage, unique } from '../support/helpers';
 
 type Delivery = {
   path: string;
