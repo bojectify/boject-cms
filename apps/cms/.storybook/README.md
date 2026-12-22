@@ -18,6 +18,8 @@ pnpm --filter cms exec msw init public --no-save
 
 Regenerate after any `msw` upgrade so the worker matches the installed version.
 
+This file is only needed by the Storybook dev server and static build. `pnpm --filter cms test:storybook` (and so `pnpm test` and CI) doesn't need it: the `storybook` project in `apps/cms/vitest.config.ts` serves `/mockServiceWorker.js` straight from the installed `msw` package (#661).
+
 ## Three-layer mocking
 
 Each layer mocks at a different boundary. Pick the right one for what you're replacing.

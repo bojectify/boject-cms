@@ -137,6 +137,24 @@ export default defineConfig({
           storybookTest({
             configDir: fileURLToPath(new URL('./.storybook', import.meta.url)),
           }),
+          // msw-storybook-addon registers `/mockServiceWorker.js`. Vitest 4's
+          // browser mode served that path from the msw package, so the
+          // gitignored `public/` copy was never needed here; Vitest 5 dropped
+          // that, and every story fails to start without it (#661). Serve the
+          // installed msw's own worker the same way, so CI and fresh clones need
+          // no `msw init` and the worker always matches the msw version.
+          {
+            name: 'boject:msw-service-worker',
+            resolveId(id) {
+              if (id === '/mockServiceWorker.js') {
+                return this.resolve(
+                  'msw/mockServiceWorker.js',
+                  fileURLToPath(import.meta.url),
+                  { skipSelf: true }
+                );
+              }
+            },
+          },
         ],
         optimizeDeps: {
           // Pre-bundle deps the stories pull in transitively (e.g. ofetch via
